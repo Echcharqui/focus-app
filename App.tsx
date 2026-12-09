@@ -2,11 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { Garden } from './src/Garden'
+import {
+  cancelReminder, reminderId, restoreReminders, scheduleReminder, subscribeToReminderTaps,
+} from './src/reminders'
 import { readSessions, saveSessions } from './src/storage'
 import { formatTime, resolveSession, startSession } from './src/sessions'
 import type { Session, SessionState } from './src/sessions'
 
 const durations = [1, 15, 25, 45]
+const tabs = [
+  { id: 'focus', label: 'Focus' },
+  { id: 'garden', label: 'Garden' },
+  { id: 'history', label: 'History' },
+] as const
 const plantArt = {
   growing: require('./assets/plants/growing.png'),
   completed: require('./assets/plants/completed.png'),
@@ -24,8 +33,9 @@ export default function App() {
 function FocusApp() {
   const [state, setState] = useState<SessionState | null>(null)
   const [minutes, setMinutes] = useState(25)
-  const [screen, setScreen] = useState<'focus' | 'history'>('focus')
+  const [screen, setScreen] = useState<(typeof tabs)[number]['id']>('focus')
   const [result, setResult] = useState<Session | null>(null)
+  const [tappedReminder, setTappedReminder] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
   const [error, setError] = useState('')
   const current = useRef<SessionState | null>(null)
@@ -41,6 +51,7 @@ function FocusApp() {
         await saveSessions(restored)
         setResult(restored.history[0])
       }
+      await restoreReminders(restored).catch(reportReminderError)
       current.current = restored
       setNow(Date.now())
       setState(restored)
@@ -52,6 +63,19 @@ function FocusApp() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => subscribeToReminderTaps(setTappedReminder), [])
+
+  useEffect(() => {
+    if (!tappedReminder || !state) return
+    setTappedReminder(null)
+    setScreen('focus')
+    if (state.active) return
+    const session = state.history.find((entry) =>
+      entry.outcome === 'completed' && reminderId(entry) === tappedReminder,
+    )
+    if (session) setResult(session)
+  }, [tappedReminder, state])
 
   const change = useCallback(async (update: (previous: SessionState) => SessionState) => {
     if (writing.current || !current.current) return
@@ -71,6 +95,11 @@ function FocusApp() {
       if (next.history !== previous.history) {
         setResult(next.history[0])
         setScreen('focus')
+        if (next.history[0].outcome === 'given-up' && previous.active) {
+          await cancelReminder(previous.active).catch(reportReminderError)
+        }
+      } else if (next.active && !previous.active) {
+        await scheduleReminder(next.active).catch(reportReminderError)
       }
     } catch {
       setError('Could not save your session. Try again.')
@@ -128,16 +157,16 @@ function FocusApp() {
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
       <View style={styles.tabs}>
-        {(['focus', 'history'] as const).map((tab) => (
+        {tabs.map(({ id, label }) => (
           <Pressable
-            key={tab}
+            key={id}
             accessibilityRole="tab"
-            accessibilityState={{ selected: screen === tab }}
-            onPress={() => setScreen(tab)}
-            style={[styles.tab, screen === tab && styles.selectedTab]}
+            accessibilityState={{ selected: screen === id }}
+            onPress={() => setScreen(id)}
+            style={[styles.tab, screen === id && styles.selectedTab]}
           >
-            <Text style={[styles.label, screen === tab && styles.accent]}>
-              {tab === 'focus' ? 'Focus' : 'History'}
+            <Text style={[styles.label, screen === id && styles.accent]}>
+              {label}
             </Text>
           </Pressable>
         ))}
@@ -149,6 +178,8 @@ function FocusApp() {
           error ? <Action title="Retry" onPress={() => void load()} /> : (
             <Text style={styles.muted}>Loading sessions…</Text>
           )
+        ) : screen === 'garden' ? (
+          <Garden history={state.history} plant={plantArt.completed} />
         ) : screen === 'history' ? (
           <>
             <Text accessibilityRole="header" style={styles.heading}>Session history</Text>
@@ -234,6 +265,10 @@ function FocusApp() {
       </ScrollView>
     </SafeAreaView>
   )
+}
+
+function reportReminderError(error: unknown) {
+  console.warn('Could not update the focus session reminder.', error)
 }
 
 function Action({ title, onPress, disabled, secondary }: {
