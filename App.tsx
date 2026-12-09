@@ -1,20 +1,293 @@
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { StatusBar } from 'expo-status-bar'
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { readSessions, saveSessions } from './src/storage'
+import { formatTime, resolveSession, startSession } from './src/sessions'
+import type { Session, SessionState } from './src/sessions'
+
+const durations = [1, 15, 25, 45]
+const plantArt = {
+  growing: require('./assets/plants/growing.png'),
+  completed: require('./assets/plants/completed.png'),
+  'given-up': require('./assets/plants/withered.png'),
+}
 
 export default function App() {
   return (
-    <View style={styles.container}>
-      <Text>Open up App.tsx to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
-  );
+    <SafeAreaProvider>
+      <FocusApp />
+    </SafeAreaProvider>
+  )
+}
+
+function FocusApp() {
+  const [state, setState] = useState<SessionState | null>(null)
+  const [minutes, setMinutes] = useState(25)
+  const [screen, setScreen] = useState<'focus' | 'history'>('focus')
+  const [result, setResult] = useState<Session | null>(null)
+  const [now, setNow] = useState(Date.now)
+  const [error, setError] = useState('')
+  const current = useRef<SessionState | null>(null)
+  const writing = useRef(false)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    setError('')
+    try {
+      const saved = await readSessions()
+      const restored = resolveSession(saved, Date.now())
+      if (restored !== saved) {
+        await saveSessions(restored)
+        setResult(restored.history[0])
+      }
+      current.current = restored
+      setNow(Date.now())
+      setState(restored)
+    } catch {
+      setError('Could not load your sessions.')
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const change = useCallback(async (update: (previous: SessionState) => SessionState) => {
+    if (writing.current || !current.current) return
+
+    const previous = current.current
+    const next = update(previous)
+    if (next === previous) return
+
+    writing.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await saveSessions(next)
+      current.current = next
+      setNow(Date.now())
+      setState(next)
+      if (next.history !== previous.history) {
+        setResult(next.history[0])
+        setScreen('focus')
+      }
+    } catch {
+      setError('Could not save your session. Try again.')
+    } finally {
+      writing.current = false
+      setBusy(false)
+    }
+  }, [])
+
+  const active = state?.active ?? null
+  const tick = useCallback(() => {
+    const time = Date.now()
+    setNow(time)
+    const session = current.current?.active
+    if (!error && session && time >= session.deadline) {
+      void change((previous) => resolveSession(previous, time))
+    }
+  }, [change, error])
+
+  useEffect(() => {
+    if (!active) return
+
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') tick()
+    })
+    const timer = setInterval(tick, 250)
+    tick()
+    return () => {
+      clearInterval(timer)
+      subscription.remove()
+    }
+  }, [active, tick])
+
+  function confirmGiveUp() {
+    if (!active) return
+
+    Alert.alert('End this session?', 'Your session will be marked as given up.', [
+      { text: 'Keep focusing', style: 'cancel' },
+      {
+        text: 'Give up',
+        style: 'destructive',
+        onPress: () => void change((previous) =>
+          previous.active === active ? resolveSession(previous, Date.now(), true) : previous,
+        ),
+      },
+    ])
+  }
+
+  const progress = active
+    ? Math.min(1, Math.max(0, (now - active.startedAt) / (active.deadline - active.startedAt)))
+    : 0
+  const countdown = formatTime(active ? active.deadline - now : minutes * 60_000)
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar style="light" />
+      <View style={styles.tabs}>
+        {(['focus', 'history'] as const).map((tab) => (
+          <Pressable
+            key={tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: screen === tab }}
+            onPress={() => setScreen(tab)}
+            style={[styles.tab, screen === tab && styles.selectedTab]}
+          >
+            <Text style={[styles.label, screen === tab && styles.accent]}>
+              {tab === 'focus' ? 'Focus' : 'History'}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <ScrollView contentContainerStyle={styles.body}>
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {!state ? (
+          error ? <Action title="Retry" onPress={() => void load()} /> : (
+            <Text style={styles.muted}>Loading sessions…</Text>
+          )
+        ) : screen === 'history' ? (
+          <>
+            <Text accessibilityRole="header" style={styles.heading}>Session history</Text>
+            {state.history.length === 0 && <Text style={styles.muted}>Your sessions will appear here.</Text>}
+            {state.history.map((session, index) => (
+              <View key={`${session.startedAt}-${index}`} style={styles.historyItem}>
+                <Image source={plantArt[session.outcome]} style={styles.historyPlant} resizeMode="contain" accessible={false} />
+                <View style={styles.historyText}>
+                  <Text style={styles.label}>
+                    {session.outcome === 'completed' ? 'Completed' : 'Given up'}
+                  </Text>
+                  <Text style={styles.muted}>{formatTime(session.endedAt - session.startedAt)} focused</Text>
+                  <Text style={styles.muted}>{new Date(session.startedAt).toLocaleString()}</Text>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : result ? (
+          <>
+            <View style={styles.resultCard}>
+              <Image source={plantArt[result.outcome]} style={styles.resultPlant} resizeMode="contain" accessible={false} />
+              <Text accessibilityRole="header" style={styles.heading}>
+                {result.outcome === 'completed' ? 'Session complete' : 'Session ended early'}
+              </Text>
+              <Text style={styles.muted}>
+                {formatTime(result.endedAt - result.startedAt)} focused
+              </Text>
+            </View>
+            <Action title="New session" onPress={() => setResult(null)} />
+            <Action title="View history" secondary onPress={() => {
+              setResult(null)
+              setScreen('history')
+            }} />
+          </>
+        ) : (
+          <>
+            <Text accessibilityRole="header" style={styles.heading}>
+              {active ? 'Focus session' : 'Set a focus session'}
+            </Text>
+            <View style={styles.clock}>
+              {active && (
+                <Image source={plantArt.growing} style={styles.timerPlant} resizeMode="contain" accessible={false} />
+              )}
+              <Text style={[styles.countdown, active && styles.accent]}>{countdown}</Text>
+              {active && (
+                <View style={styles.track}>
+                  <View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} />
+                </View>
+              )}
+            </View>
+            {active ? (
+              error && now >= active.deadline ? (
+                <Action title="Retry saving" onPress={() => void change(
+                  (previous) => resolveSession(previous, Date.now()),
+                )} disabled={busy} />
+              ) : (
+                <Action title="Give up" onPress={confirmGiveUp} disabled={busy} secondary />
+              )
+            ) : (
+              <>
+                <View style={styles.durations}>
+                  {durations.map((duration) => (
+                    <Pressable
+                      key={duration}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: minutes === duration }}
+                      style={[styles.duration, minutes === duration && styles.selectedTab]}
+                      onPress={() => setMinutes(duration)}
+                    >
+                      <Text style={[styles.label, minutes === duration && styles.accent]}>{duration} min</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Action
+                  title="Start focus"
+                  disabled={busy}
+                  onPress={() => void change((previous) => startSession(previous, minutes, Date.now()))}
+                />
+              </>
+            )}
+          </>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  )
+}
+
+function Action({ title, onPress, disabled, secondary }: {
+  title: string
+  onPress: () => void
+  disabled?: boolean
+  secondary?: boolean
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.action, secondary && styles.secondary, disabled && styles.disabled]}
+    >
+      <Text style={secondary ? styles.label : styles.actionText}>{title}</Text>
+    </Pressable>
+  )
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
+  safe: { flex: 1, backgroundColor: '#0B100D' },
+  tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingTop: 12 },
+  tab: { flex: 1, alignItems: 'center', padding: 12, borderRadius: 10 },
+  selectedTab: { backgroundColor: '#203528' },
+  body: { padding: 20, paddingTop: 28, gap: 20 },
+  heading: { color: '#F4F8F4', fontSize: 26, fontWeight: '700' },
+  label: { color: '#F4F8F4', fontSize: 16, fontWeight: '600' },
+  accent: { color: '#91EDA7' },
+  muted: { color: '#BBC9BF', fontSize: 15 },
+  error: { color: '#FFB3AE', fontSize: 15 },
+  clock: {
+    alignItems: 'center', borderRadius: 24, paddingVertical: 24, paddingHorizontal: 24,
+    backgroundColor: '#151F19', borderWidth: 1, borderColor: '#2D4233', gap: 14,
   },
-});
+  timerPlant: { width: '68%', maxWidth: 170, height: 170 },
+  resultPlant: { width: '85%', maxWidth: 235, height: 235 },
+  resultCard: {
+    alignItems: 'center', padding: 24, gap: 8, borderRadius: 24, backgroundColor: '#151F19',
+    borderWidth: 1, borderColor: '#2D4233',
+  },
+  countdown: { color: '#F4F8F4', fontSize: 58, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  track: { width: '100%', height: 8, borderRadius: 4, backgroundColor: '#304436', overflow: 'hidden' },
+  fill: { height: 8, backgroundColor: '#91EDA7' },
+  durations: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  duration: { paddingHorizontal: 12, paddingVertical: 12, borderRadius: 10, backgroundColor: '#151F19' },
+  action: { alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: '#91EDA7' },
+  secondary: { backgroundColor: '#26332A' },
+  disabled: { opacity: 0.55 },
+  actionText: { color: '#0B100D', fontSize: 16, fontWeight: '700' },
+  historyItem: {
+    flexDirection: 'row', alignItems: 'center', padding: 12, gap: 12, borderRadius: 14,
+    backgroundColor: '#151F19',
+  },
+  historyPlant: { width: 64, height: 64 },
+  historyText: { flex: 1, gap: 4 },
+})
