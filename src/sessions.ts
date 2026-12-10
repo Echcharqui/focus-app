@@ -92,6 +92,27 @@ export function renameSessionTag(
   }
 }
 
+export function isSameSession(first: Session, second: Session): boolean {
+  return first.startedAt === second.startedAt
+    && first.deadline === second.deadline
+    && first.endedAt === second.endedAt
+}
+
+export function setSessionTag(
+  state: SessionState,
+  target: Session,
+  tag: string | undefined,
+): SessionState | null {
+  const index = state.history.findIndex((session) => isSameSession(session, target))
+  if (index < 0 || (tag !== undefined && !state.tags?.includes(tag))) return null
+  const session = state.history[index]
+  if (session.tag === tag) return state
+
+  const history = [...state.history]
+  history[index] = { ...session, tag }
+  return { ...state, history }
+}
+
 export function formatTime(ms: number): string {
   const seconds = Math.max(0, Math.ceil(ms / 1000))
   return [Math.floor(seconds / 60), seconds % 60]

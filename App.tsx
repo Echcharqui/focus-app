@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Alert, AppState, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { Garden } from './src/Garden'
@@ -9,10 +9,22 @@ import {
   cancelReminder, reminderId, restoreReminders, scheduleReminder, subscribeToReminderTaps,
 } from './src/reminders'
 import { readSessions, saveSessions } from './src/storage'
-import { findTag, formatTime, renameSessionTag, resolveSession, startSession, stopwatchMinimumMs } from './src/sessions'
+import {
+  findTag, formatTime, isSameSession, renameSessionTag, resolveSession, setSessionTag,
+  startSession, stopwatchMinimumMs,
+} from './src/sessions'
 import type { Session, SessionMode, SessionState } from './src/sessions'
 
 const durations = [1, 15, 25, 45]
+const maxTimerMinutes = 120
+
+function parseTimerMinutes(input: string): number | undefined {
+  const value = input.trim()
+  if (!/^\d+$/.test(value)) return undefined
+
+  const minutes = Number(value)
+  return minutes >= 1 && minutes <= maxTimerMinutes ? minutes : undefined
+}
 const tabs = [
   { id: 'focus', label: 'Focus' },
   { id: 'garden', label: 'Garden' },
@@ -35,12 +47,14 @@ export default function App() {
 
 function FocusApp() {
   const [state, setState] = useState<SessionState | null>(null)
-  const [minutes, setMinutes] = useState(25)
+  const [durationInput, setDurationInput] = useState('25')
+  const minutes = parseTimerMinutes(durationInput)
   const [mode, setMode] = useState<SessionMode>('timer')
   const [selectedTag, setSelectedTag] = useState<string>()
   const [choosingTag, setChoosingTag] = useState(false)
   const [screen, setScreen] = useState<(typeof tabs)[number]['id']>('focus')
   const [result, setResult] = useState<Session | null>(null)
+  const [editingSession, setEditingSession] = useState<Session | null>(null)
   const [tappedReminder, setTappedReminder] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
   const [error, setError] = useState('')
@@ -172,6 +186,18 @@ function FocusApp() {
     return true
   }
 
+  async function saveResultTag(tag: string | undefined): Promise<boolean> {
+    if (!editingSession || !current.current || writing.current) return false
+    const updated = setSessionTag(current.current, editingSession, tag)
+    if (!updated || !await change(() => updated)) return false
+
+    setResult((previous) => previous && isSameSession(previous, editingSession)
+      ? { ...previous, tag }
+      : previous)
+    setEditingSession(null)
+    return true
+  }
+
   function stopFocus() {
     if (!active) return
 
@@ -194,6 +220,12 @@ function FocusApp() {
     )
   }
 
+  function startFocus() {
+    if (mode === 'timer' && minutes === undefined) return
+    Keyboard.dismiss()
+    void change((previous) => startSession(previous, minutes ?? 0, Date.now(), selectedTag, mode))
+  }
+
   const progress = active
     ? Math.min(1, Math.max(0, (now - active.startedAt) / (active.deadline - active.startedAt)))
     : 0
@@ -201,7 +233,9 @@ function FocusApp() {
   const elapsed = active ? Math.min(now, active.deadline) - active.startedAt : 0
   const clock = stopwatch
     ? formatTime(Math.floor(elapsed / 1000) * 1000)
-    : formatTime(active ? active.deadline - now : minutes * 60_000)
+    : active
+      ? formatTime(active.deadline - now)
+      : minutes === undefined ? '—:—' : formatTime(minutes * 60_000)
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -222,7 +256,7 @@ function FocusApp() {
         ))}
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         {!state ? (
           error ? <Action title="Retry" onPress={() => void load()} /> : (
@@ -260,6 +294,12 @@ function FocusApp() {
                 {formatTime(result.endedAt - result.startedAt)} focused
               </Text>
             </View>
+            <Action
+              title={result.tag ? `Tag: ${result.tag}` : 'Choose tag'}
+              onPress={() => setEditingSession(result)}
+              disabled={busy}
+              secondary
+            />
             <Action title="New session" onPress={() => setResult(null)} />
             <Action title="View history" secondary onPress={() => {
               setResult(null)
@@ -312,18 +352,35 @@ function FocusApp() {
                 {stopwatch ? (
                   <Text style={styles.muted}>Focus for at least 10 minutes to grow your plant. The stopwatch stops at 120 minutes.</Text>
                 ) : (
-                  <View style={styles.durations}>
-                    {durations.map((duration) => (
-                      <Pressable
-                        key={duration}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: minutes === duration }}
-                        style={[styles.duration, minutes === duration && styles.selectedTab]}
-                        onPress={() => setMinutes(duration)}
-                      >
-                        <Text style={[styles.label, minutes === duration && styles.accent]}>{duration} min</Text>
-                      </Pressable>
-                    ))}
+                  <View style={styles.durationSettings}>
+                    <View style={styles.durationField}>
+                      <Text style={styles.label}>Minutes</Text>
+                      <TextInput
+                        accessibilityLabel="Timer duration in minutes"
+                        keyboardType="number-pad"
+                        value={durationInput}
+                        onChangeText={setDurationInput}
+                        returnKeyType="done"
+                        selectTextOnFocus
+                        style={styles.durationInput}
+                      />
+                    </View>
+                    <Text style={minutes === undefined ? styles.error : styles.muted}>
+                      {minutes === undefined ? 'Enter a whole number from 1 to 120.' : '1 to 120 minutes'}
+                    </Text>
+                    <View style={styles.durations}>
+                      {durations.map((duration) => (
+                        <Pressable
+                          key={duration}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: minutes === duration }}
+                          style={[styles.duration, minutes === duration && styles.selectedTab]}
+                          onPress={() => setDurationInput(String(duration))}
+                        >
+                          <Text style={[styles.label, minutes === duration && styles.accent]}>{duration} min</Text>
+                        </Pressable>
+                      ))}
+                    </View>
                   </View>
                 )}
                 <Action
@@ -345,14 +402,23 @@ function FocusApp() {
                 )}
                 <Action
                   title="Start focus"
-                  disabled={busy}
-                  onPress={() => void change((previous) => startSession(previous, minutes, Date.now(), selectedTag, mode))}
+                  disabled={busy || (mode === 'timer' && minutes === undefined)}
+                  onPress={startFocus}
                 />
               </>
             )}
           </>
         )}
       </ScrollView>
+      {editingSession && state && (
+        <TagPicker
+          tags={state.tags ?? []}
+          selected={editingSession.tag}
+          busy={busy}
+          onSelect={saveResultTag}
+          onClose={() => setEditingSession(null)}
+        />
+      )}
     </SafeAreaView>
   )
 }
@@ -405,6 +471,12 @@ const styles = StyleSheet.create({
   track: { width: '100%', height: 8, borderRadius: 4, backgroundColor: '#304436', overflow: 'hidden' },
   fill: { height: 8, backgroundColor: '#91EDA7' },
   modes: { flexDirection: 'row', gap: 8 },
+  durationSettings: { gap: 10 },
+  durationField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  durationInput: {
+    width: 100, minHeight: 44, textAlign: 'center', color: '#F4F8F4', fontSize: 17,
+    backgroundColor: '#151F19', borderWidth: 1, borderColor: '#42634C', borderRadius: 10,
+  },
   durations: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   duration: { paddingHorizontal: 12, paddingVertical: 12, borderRadius: 10, backgroundColor: '#151F19' },
   action: { alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: '#91EDA7' },

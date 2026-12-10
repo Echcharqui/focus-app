@@ -8,9 +8,9 @@ type Props = {
   tags: readonly string[]
   selected: string | undefined
   busy: boolean
-  onSelect: (tag: string | undefined) => void
-  onCreate: (name: string) => Promise<boolean>
-  onRename: (from: string, name: string) => Promise<boolean>
+  onSelect: (tag: string | undefined) => void | Promise<boolean>
+  onCreate?: (name: string) => Promise<boolean>
+  onRename?: (from: string, name: string) => Promise<boolean>
   onClose: () => void
 }
 
@@ -31,7 +31,7 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
     if (disabled) return
     setMessage('')
     if (editing === null) {
-      if (!await onCreate(name)) setMessage('Could not save the tag. Try again.')
+      if (onCreate && !await onCreate(name)) setMessage('Could not save the tag. Try again.')
       return
     }
 
@@ -40,8 +40,13 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
       setMessage('A tag with that name already exists.')
       return
     }
-    if (await onRename(editing, name)) editTag(null)
+    if (onRename && await onRename(editing, name)) editTag(null)
     else setMessage('Could not save the tag. Try again.')
+  }
+
+  async function chooseTag(tag: string | undefined) {
+    setMessage('')
+    if (await onSelect(tag) === false) setMessage('Could not save the tag. Try again.')
   }
 
   return (
@@ -64,12 +69,12 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected === tag, disabled: busy }}
                   disabled={busy}
-                  onPress={() => onSelect(tag)}
+                  onPress={() => void chooseTag(tag)}
                   style={[styles.option, selected === tag && styles.selected]}
                 >
                   <Text style={styles.label}>{tag ?? 'No tag'}</Text>
                 </Pressable>
-                {tag !== undefined && (
+                {onRename && tag !== undefined && (
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Rename ${tag}`}
@@ -96,29 +101,33 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
               </Pressable>
             </View>
           )}
-          <TextInput
-            accessibilityLabel={editing === null ? 'New tag name' : 'Rename tag'}
-            value={draft}
-            editable={!busy}
-            onChangeText={(text) => {
-              setDraft(text)
-              setMessage('')
-            }}
-            onSubmitEditing={() => void saveTag()}
-            returnKeyType="done"
-            placeholder="New tag name"
-            placeholderTextColor="#BBC9BF"
-            style={styles.input}
-          />
+          {(onCreate || editing !== null) && (
+            <>
+              <TextInput
+                accessibilityLabel={editing === null ? 'New tag name' : 'Rename tag'}
+                value={draft}
+                editable={!busy}
+                onChangeText={(text) => {
+                  setDraft(text)
+                  setMessage('')
+                }}
+                onSubmitEditing={() => void saveTag()}
+                returnKeyType="done"
+                placeholder="New tag name"
+                placeholderTextColor="#BBC9BF"
+                style={styles.input}
+              />
+              <Pressable
+                accessibilityRole="button"
+                disabled={disabled}
+                onPress={() => void saveTag()}
+                style={[styles.create, disabled && styles.disabled]}
+              >
+                <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save name'}</Text>
+              </Pressable>
+            </>
+          )}
           {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
-          <Pressable
-            accessibilityRole="button"
-            disabled={disabled}
-            onPress={() => void saveTag()}
-            style={[styles.create, disabled && styles.disabled]}
-          >
-            <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save name'}</Text>
-          </Pressable>
         </View>
       </KeyboardAvoidingView>
     </Modal>
