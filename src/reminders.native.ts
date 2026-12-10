@@ -74,7 +74,7 @@ export async function restoreReminders(state: SessionState): Promise<void> {
   const pending = (await Notifications.getAllScheduledNotificationsAsync())
     .filter((request) => request.content.data?.type === reminderType)
   const cancelled = new Set(
-    state.history.filter((session) => session.outcome === 'given-up').map(reminderId),
+    state.history.filter((session) => session.endedAt < session.deadline).map(reminderId),
   )
   await Promise.all(pending.filter((request) => cancelled.has(request.identifier)).map(
     (request) => Notifications.cancelScheduledNotificationAsync(request.identifier),

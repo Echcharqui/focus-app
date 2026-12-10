@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native'
+import { findTag } from './sessions'
 
 type Props = {
   tags: readonly string[]
@@ -9,17 +10,38 @@ type Props = {
   busy: boolean
   onSelect: (tag: string | undefined) => void
   onCreate: (name: string) => Promise<boolean>
+  onRename: (from: string, name: string) => Promise<boolean>
   onClose: () => void
 }
 
-export function TagPicker({ tags, selected, busy, onSelect, onCreate, onClose }: Props) {
+export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, onClose }: Props) {
   const [draft, setDraft] = useState('')
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [message, setMessage] = useState('')
+  const name = draft.trim()
+  const disabled = busy || !name
 
-  async function createTag() {
-    if (busy || !draft.trim()) return
-    setSaveFailed(false)
-    if (!await onCreate(draft)) setSaveFailed(true)
+  function editTag(tag: string | null) {
+    setEditing(tag)
+    setDraft(tag ?? '')
+    setMessage('')
+  }
+
+  async function saveTag() {
+    if (disabled) return
+    setMessage('')
+    if (editing === null) {
+      if (!await onCreate(name)) setMessage('Could not save the tag. Try again.')
+      return
+    }
+
+    const matching = findTag(tags, name)
+    if (matching !== undefined && matching !== editing) {
+      setMessage('A tag with that name already exists.')
+      return
+    }
+    if (await onRename(editing, name)) editTag(null)
+    else setMessage('Could not save the tag. Try again.')
   }
 
   return (
@@ -37,37 +59,65 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onClose }:
           </View>
           <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
             {[undefined, ...tags].map((tag) => (
-              <Pressable
-                key={tag === undefined ? 'untagged' : `tag:${tag}`}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected === tag, disabled: busy }}
-                disabled={busy}
-                onPress={() => onSelect(tag)}
-                style={[styles.option, selected === tag && styles.selected]}
-              >
-                <Text style={styles.label}>{tag ?? 'No tag'}</Text>
-              </Pressable>
+              <View key={tag === undefined ? 'untagged' : `tag:${tag}`} style={styles.row}>
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected === tag, disabled: busy }}
+                  disabled={busy}
+                  onPress={() => onSelect(tag)}
+                  style={[styles.option, selected === tag && styles.selected]}
+                >
+                  <Text style={styles.label}>{tag ?? 'No tag'}</Text>
+                </Pressable>
+                {tag !== undefined && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Rename ${tag}`}
+                    disabled={busy}
+                    onPress={() => editTag(tag)}
+                    style={styles.rename}
+                  >
+                    <Text style={styles.link}>Rename</Text>
+                  </Pressable>
+                )}
+              </View>
             ))}
           </ScrollView>
+          {editing !== null && (
+            <View style={styles.header}>
+              <Text style={[styles.label, styles.editLabel]}>Rename {editing}</Text>
+              <Pressable
+                onPress={() => editTag(null)}
+                accessibilityRole="button"
+                disabled={busy}
+                hitSlop={8}
+              >
+                <Text style={styles.link}>Cancel</Text>
+              </Pressable>
+            </View>
+          )}
           <TextInput
-            accessibilityLabel="New tag name"
+            accessibilityLabel={editing === null ? 'New tag name' : 'Rename tag'}
             value={draft}
             editable={!busy}
-            onChangeText={setDraft}
-            onSubmitEditing={() => void createTag()}
+            onChangeText={(text) => {
+              setDraft(text)
+              setMessage('')
+            }}
+            onSubmitEditing={() => void saveTag()}
             returnKeyType="done"
             placeholder="New tag name"
             placeholderTextColor="#BBC9BF"
             style={styles.input}
           />
-          {saveFailed && <Text accessibilityRole="alert" style={styles.error}>Could not save the tag. Try again.</Text>}
+          {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
           <Pressable
             accessibilityRole="button"
-            disabled={busy || !draft.trim()}
-            onPress={() => void createTag()}
-            style={[styles.create, (busy || !draft.trim()) && styles.disabled]}
+            disabled={disabled}
+            onPress={() => void saveTag()}
+            style={[styles.create, disabled && styles.disabled]}
           >
-            <Text style={styles.createText}>Create tag</Text>
+            <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save name'}</Text>
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -85,9 +135,12 @@ const styles = StyleSheet.create({
   heading: { color: '#F4F8F4', fontSize: 22, fontWeight: '700', flexShrink: 1 },
   link: { color: '#91EDA7', fontSize: 16 },
   list: { maxHeight: 220, flexGrow: 0, flexShrink: 1 },
-  option: { padding: 12, borderRadius: 10, minHeight: 44, justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  rename: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  option: { flex: 1, padding: 12, borderRadius: 10, minHeight: 44, justifyContent: 'center' },
   selected: { backgroundColor: '#203528' },
   label: { color: '#F4F8F4', fontSize: 16 },
+  editLabel: { flexShrink: 1 },
   input: {
     borderWidth: 1, borderColor: '#42634C', borderRadius: 10, padding: 12,
     color: '#F4F8F4', fontSize: 16,

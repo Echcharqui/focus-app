@@ -1,6 +1,12 @@
+export type SessionMode = 'timer' | 'stopwatch'
+
+export const stopwatchMinimumMs = 10 * 60_000
+const stopwatchLimitMs = 120 * 60_000
+
 export type ActiveSession = {
   startedAt: number
   deadline: number
+  mode?: SessionMode
   tag?: string
 }
 
@@ -22,13 +28,16 @@ export function startSession(
   minutes: number,
   now: number,
   tag?: string,
+  mode: SessionMode = 'timer',
 ): SessionState {
   if (state.active) return state
+  const duration = mode === 'stopwatch' ? stopwatchLimitMs : minutes * 60_000
   return {
     ...state,
     active: {
       startedAt: now,
-      deadline: now + minutes * 60_000,
+      deadline: now + duration,
+      mode,
       ...(tag ? { tag } : {}),
     },
   }
@@ -37,23 +46,49 @@ export function startSession(
 export function resolveSession(
   state: SessionState,
   now: number,
-  giveUp = false,
+  stopRequested = false,
 ): SessionState {
   const active = state.active
-  if (!active || (now < active.deadline && !giveUp)) return state
+  if (!active || (now < active.deadline && !stopRequested)) return state
 
-  const completed = now >= active.deadline
+  const endedAt = Math.min(active.deadline, Math.max(now, active.startedAt))
+  const completed = active.mode === 'stopwatch'
+    ? endedAt - active.startedAt >= stopwatchMinimumMs
+    : now >= active.deadline
   return {
     ...state,
     active: null,
     history: [
       {
         ...active,
-        endedAt: completed ? active.deadline : Math.max(now, active.startedAt),
+        endedAt,
         outcome: completed ? 'completed' : 'given-up',
       },
       ...state.history,
     ],
+  }
+}
+
+export function findTag(tags: readonly string[], name: string): string | undefined {
+  return tags.find((tag) => tag.toLowerCase() === name.toLowerCase())
+}
+
+export function renameSessionTag(
+  state: SessionState,
+  from: string,
+  name: string,
+): SessionState | null {
+  const to = name.trim()
+  const tags = state.tags ?? []
+  const matching = findTag(tags, to)
+  if (!to || !tags.includes(from) || (matching !== undefined && matching !== from)) return null
+  if (from === to) return state
+
+  return {
+    ...state,
+    tags: tags.map((tag) => tag === from ? to : tag),
+    active: state.active?.tag === from ? { ...state.active, tag: to } : state.active,
+    history: state.history.map((session) => session.tag === from ? { ...session, tag: to } : session),
   }
 }
 

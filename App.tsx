@@ -9,8 +9,8 @@ import {
   cancelReminder, reminderId, restoreReminders, scheduleReminder, subscribeToReminderTaps,
 } from './src/reminders'
 import { readSessions, saveSessions } from './src/storage'
-import { formatTime, resolveSession, startSession } from './src/sessions'
-import type { Session, SessionState } from './src/sessions'
+import { findTag, formatTime, renameSessionTag, resolveSession, startSession, stopwatchMinimumMs } from './src/sessions'
+import type { Session, SessionMode, SessionState } from './src/sessions'
 
 const durations = [1, 15, 25, 45]
 const tabs = [
@@ -36,6 +36,7 @@ export default function App() {
 function FocusApp() {
   const [state, setState] = useState<SessionState | null>(null)
   const [minutes, setMinutes] = useState(25)
+  const [mode, setMode] = useState<SessionMode>('timer')
   const [selectedTag, setSelectedTag] = useState<string>()
   const [choosingTag, setChoosingTag] = useState(false)
   const [screen, setScreen] = useState<(typeof tabs)[number]['id']>('focus')
@@ -97,10 +98,11 @@ function FocusApp() {
       current.current = next
       setNow(Date.now())
       setState(next)
-      if (next.history !== previous.history) {
-        setResult(next.history[0])
+      if (previous.active && !next.active) {
+        const finished = next.history[0]
+        setResult(finished)
         setScreen('focus')
-        if (next.history[0].outcome === 'given-up' && previous.active) {
+        if (finished.endedAt < previous.active.deadline) {
           await cancelReminder(previous.active).catch(reportReminderError)
         }
       } else if (next.active && !previous.active) {
@@ -150,7 +152,7 @@ function FocusApp() {
     if (!tag || !current.current || writing.current) return false
 
     const tags = current.current.tags ?? []
-    const existing = tags.find((item) => item.toLowerCase() === tag.toLowerCase())
+    const existing = findTag(tags, tag)
     if (existing) {
       selectTag(existing)
       return true
@@ -161,25 +163,45 @@ function FocusApp() {
     return saved
   }
 
-  function confirmGiveUp() {
+  async function renameTag(from: string, name: string): Promise<boolean> {
+    if (!current.current || writing.current) return false
+    const next = renameSessionTag(current.current, from, name)
+    if (!next || !await change(() => next)) return false
+
+    setSelectedTag((selected) => selected === from ? name.trim() : selected)
+    return true
+  }
+
+  function stopFocus() {
     if (!active) return
 
-    Alert.alert('End this session?', 'Your session will be marked as given up.', [
-      { text: 'Keep focusing', style: 'cancel' },
-      {
-        text: 'Give up',
-        style: 'destructive',
-        onPress: () => void change((previous) =>
-          previous.active === active ? resolveSession(previous, Date.now(), true) : previous,
-        ),
-      },
-    ])
+    const stop = () => void change((previous) =>
+      previous.active === active ? resolveSession(previous, Date.now(), true) : previous,
+    )
+    const stopwatch = active.mode === 'stopwatch'
+    if (stopwatch && Date.now() - active.startedAt >= stopwatchMinimumMs) {
+      stop()
+      return
+    }
+
+    Alert.alert(
+      'End this session?',
+      stopwatch ? 'Stopping before 10 minutes leaves a withered plant.' : 'Your session will be marked as given up.',
+      [
+        { text: 'Keep focusing', style: 'cancel' },
+        { text: stopwatch ? 'Stop focus' : 'Give up', style: 'destructive', onPress: stop },
+      ],
+    )
   }
 
   const progress = active
     ? Math.min(1, Math.max(0, (now - active.startedAt) / (active.deadline - active.startedAt)))
     : 0
-  const countdown = formatTime(active ? active.deadline - now : minutes * 60_000)
+  const stopwatch = active ? active.mode === 'stopwatch' : mode === 'stopwatch'
+  const elapsed = active ? Math.min(now, active.deadline) - active.startedAt : 0
+  const clock = stopwatch
+    ? formatTime(Math.floor(elapsed / 1000) * 1000)
+    : formatTime(active ? active.deadline - now : minutes * 60_000)
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -247,14 +269,31 @@ function FocusApp() {
         ) : (
           <>
             <Text accessibilityRole="header" style={styles.heading}>
-              {active ? 'Focus session' : 'Set a focus session'}
+              {active ? (stopwatch ? 'Focus stopwatch' : 'Focus session') : 'Set a focus session'}
             </Text>
+            {!active && (
+              <View style={styles.modes}>
+                {(['timer', 'stopwatch'] as const).map((option) => (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: mode === option }}
+                    style={[styles.tab, mode === option && styles.selectedTab]}
+                    onPress={() => setMode(option)}
+                  >
+                    <Text style={[styles.label, mode === option && styles.accent]}>
+                      {option === 'timer' ? 'Timer' : 'Stopwatch'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             <View style={styles.clock}>
               {active && (
                 <Image source={plantArt.growing} style={styles.timerPlant} resizeMode="contain" accessible={false} />
               )}
-              <Text style={[styles.countdown, active && styles.accent]}>{countdown}</Text>
-              {active && (
+              <Text style={[styles.countdown, active && styles.accent]}>{clock}</Text>
+              {active && !stopwatch && (
                 <View style={styles.track}>
                   <View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} />
                 </View>
@@ -266,23 +305,27 @@ function FocusApp() {
                   (previous) => resolveSession(previous, Date.now()),
                 )} disabled={busy} />
               ) : (
-                <Action title="Give up" onPress={confirmGiveUp} disabled={busy} secondary />
+                <Action title={stopwatch ? 'Stop focus' : 'Give up'} onPress={stopFocus} disabled={busy} secondary />
               )
             ) : (
               <>
-                <View style={styles.durations}>
-                  {durations.map((duration) => (
-                    <Pressable
-                      key={duration}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: minutes === duration }}
-                      style={[styles.duration, minutes === duration && styles.selectedTab]}
-                      onPress={() => setMinutes(duration)}
-                    >
-                      <Text style={[styles.label, minutes === duration && styles.accent]}>{duration} min</Text>
-                    </Pressable>
-                  ))}
-                </View>
+                {stopwatch ? (
+                  <Text style={styles.muted}>Focus for at least 10 minutes to grow your plant. The stopwatch stops at 120 minutes.</Text>
+                ) : (
+                  <View style={styles.durations}>
+                    {durations.map((duration) => (
+                      <Pressable
+                        key={duration}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: minutes === duration }}
+                        style={[styles.duration, minutes === duration && styles.selectedTab]}
+                        onPress={() => setMinutes(duration)}
+                      >
+                        <Text style={[styles.label, minutes === duration && styles.accent]}>{duration} min</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
                 <Action
                   title={selectedTag ? `Tag: ${selectedTag}` : 'Choose tag'}
                   onPress={() => setChoosingTag(true)}
@@ -296,13 +339,14 @@ function FocusApp() {
                     busy={busy}
                     onSelect={selectTag}
                     onCreate={createTag}
+                    onRename={renameTag}
                     onClose={() => setChoosingTag(false)}
                   />
                 )}
                 <Action
                   title="Start focus"
                   disabled={busy}
-                  onPress={() => void change((previous) => startSession(previous, minutes, Date.now(), selectedTag))}
+                  onPress={() => void change((previous) => startSession(previous, minutes, Date.now(), selectedTag, mode))}
                 />
               </>
             )}
@@ -360,6 +404,7 @@ const styles = StyleSheet.create({
   countdown: { color: '#F4F8F4', fontSize: 58, fontWeight: '700', fontVariant: ['tabular-nums'] },
   track: { width: '100%', height: 8, borderRadius: 4, backgroundColor: '#304436', overflow: 'hidden' },
   fill: { height: 8, backgroundColor: '#91EDA7' },
+  modes: { flexDirection: 'row', gap: 8 },
   durations: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   duration: { paddingHorizontal: 12, paddingVertical: 12, borderRadius: 10, backgroundColor: '#151F19' },
   action: { alignItems: 'center', padding: 16, borderRadius: 12, backgroundColor: '#91EDA7' },
