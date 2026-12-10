@@ -3,6 +3,8 @@ import { Alert, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View }
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { Garden } from './src/Garden'
+import { Statistics } from './src/Statistics'
+import { TagPicker } from './src/TagPicker'
 import {
   cancelReminder, reminderId, restoreReminders, scheduleReminder, subscribeToReminderTaps,
 } from './src/reminders'
@@ -15,6 +17,7 @@ const tabs = [
   { id: 'focus', label: 'Focus' },
   { id: 'garden', label: 'Garden' },
   { id: 'history', label: 'History' },
+  { id: 'statistics', label: 'Statistics' },
 ] as const
 const plantArt = {
   growing: require('./assets/plants/growing.png'),
@@ -33,6 +36,8 @@ export default function App() {
 function FocusApp() {
   const [state, setState] = useState<SessionState | null>(null)
   const [minutes, setMinutes] = useState(25)
+  const [selectedTag, setSelectedTag] = useState<string>()
+  const [choosingTag, setChoosingTag] = useState(false)
   const [screen, setScreen] = useState<(typeof tabs)[number]['id']>('focus')
   const [result, setResult] = useState<Session | null>(null)
   const [tappedReminder, setTappedReminder] = useState<string | null>(null)
@@ -78,11 +83,11 @@ function FocusApp() {
   }, [tappedReminder, state])
 
   const change = useCallback(async (update: (previous: SessionState) => SessionState) => {
-    if (writing.current || !current.current) return
+    if (writing.current || !current.current) return false
 
     const previous = current.current
     const next = update(previous)
-    if (next === previous) return
+    if (next === previous) return true
 
     writing.current = true
     setBusy(true)
@@ -101,8 +106,10 @@ function FocusApp() {
       } else if (next.active && !previous.active) {
         await scheduleReminder(next.active).catch(reportReminderError)
       }
+      return true
     } catch {
       setError('Could not save your session. Try again.')
+      return false
     } finally {
       writing.current = false
       setBusy(false)
@@ -132,6 +139,27 @@ function FocusApp() {
       subscription.remove()
     }
   }, [active, tick])
+
+  function selectTag(tag: string | undefined) {
+    setSelectedTag(tag)
+    setChoosingTag(false)
+  }
+
+  async function createTag(name: string): Promise<boolean> {
+    const tag = name.trim()
+    if (!tag || !current.current || writing.current) return false
+
+    const tags = current.current.tags ?? []
+    const existing = tags.find((item) => item.toLowerCase() === tag.toLowerCase())
+    if (existing) {
+      selectTag(existing)
+      return true
+    }
+
+    const saved = await change((previous) => ({ ...previous, tags: [...tags, tag] }))
+    if (saved) selectTag(tag)
+    return saved
+  }
 
   function confirmGiveUp() {
     if (!active) return
@@ -165,7 +193,7 @@ function FocusApp() {
             onPress={() => setScreen(id)}
             style={[styles.tab, screen === id && styles.selectedTab]}
           >
-            <Text style={[styles.label, screen === id && styles.accent]}>
+            <Text style={[styles.tabLabel, screen === id && styles.accent]}>
               {label}
             </Text>
           </Pressable>
@@ -180,6 +208,8 @@ function FocusApp() {
           )
         ) : screen === 'garden' ? (
           <Garden history={state.history} plant={plantArt.completed} />
+        ) : screen === 'statistics' ? (
+          <Statistics history={state.history} />
         ) : screen === 'history' ? (
           <>
             <Text accessibilityRole="header" style={styles.heading}>Session history</Text>
@@ -254,9 +284,25 @@ function FocusApp() {
                   ))}
                 </View>
                 <Action
+                  title={selectedTag ? `Tag: ${selectedTag}` : 'Choose tag'}
+                  onPress={() => setChoosingTag(true)}
+                  disabled={busy}
+                  secondary
+                />
+                {choosingTag && (
+                  <TagPicker
+                    tags={state.tags ?? []}
+                    selected={selectedTag}
+                    busy={busy}
+                    onSelect={selectTag}
+                    onCreate={createTag}
+                    onClose={() => setChoosingTag(false)}
+                  />
+                )}
+                <Action
                   title="Start focus"
                   disabled={busy}
-                  onPress={() => void change((previous) => startSession(previous, minutes, Date.now()))}
+                  onPress={() => void change((previous) => startSession(previous, minutes, Date.now(), selectedTag))}
                 />
               </>
             )}
@@ -292,7 +338,8 @@ function Action({ title, onPress, disabled, secondary }: {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#0B100D' },
   tabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingTop: 12 },
-  tab: { flex: 1, alignItems: 'center', padding: 12, borderRadius: 10 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 3, borderRadius: 10 },
+  tabLabel: { color: '#F4F8F4', textAlign: 'center', fontSize: 14, fontWeight: '600' },
   selectedTab: { backgroundColor: '#203528' },
   body: { padding: 20, paddingTop: 28, gap: 20 },
   heading: { color: '#F4F8F4', fontSize: 26, fontWeight: '700' },

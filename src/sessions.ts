@@ -1,6 +1,7 @@
 export type ActiveSession = {
   startedAt: number
   deadline: number
+  tag?: string
 }
 
 export type Session = ActiveSession & {
@@ -11,15 +12,25 @@ export type Session = ActiveSession & {
 export type SessionState = {
   active: ActiveSession | null
   history: Session[]
+  tags?: string[]
 }
 
 export const emptyState: SessionState = { active: null, history: [] }
 
-export function startSession(state: SessionState, minutes: number, now: number): SessionState {
+export function startSession(
+  state: SessionState,
+  minutes: number,
+  now: number,
+  tag?: string,
+): SessionState {
   if (state.active) return state
   return {
     ...state,
-    active: { startedAt: now, deadline: now + minutes * 60_000 },
+    active: {
+      startedAt: now,
+      deadline: now + minutes * 60_000,
+      ...(tag ? { tag } : {}),
+    },
   }
 }
 
@@ -33,6 +44,7 @@ export function resolveSession(
 
   const completed = now >= active.deadline
   return {
+    ...state,
     active: null,
     history: [
       {
