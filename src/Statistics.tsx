@@ -1,6 +1,23 @@
-import { StyleSheet, Text, View } from 'react-native'
-import { getTagDistribution } from './focusStatistics'
+import { useState } from 'react'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { getPeriodRange, getTagDistribution } from './focusStatistics'
+import type { StatisticsPeriod } from './focusStatistics'
 import type { Session } from './sessions'
+
+const periods = ['day', 'week', 'month', 'year'] as const
+
+function formatPeriod(period: StatisticsPeriod, start: Date, end: Date): string {
+  const day = { month: 'short', day: 'numeric', year: 'numeric' } as const
+  if (period === 'day') return start.toLocaleDateString(undefined, day)
+  if (period === 'week') {
+    const lastDay = new Date(end.getTime() - 1)
+    return `${start.toLocaleDateString(undefined, day)} – ${lastDay.toLocaleDateString(undefined, day)}`
+  }
+  if (period === 'month') {
+    return start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  }
+  return String(start.getFullYear())
+}
 
 const colors = ['#91EDA7', '#F1D994', '#81BDF3', '#D6B3F3', '#F5A996', '#80D5CB']
 
@@ -20,7 +37,10 @@ function formatShare(share: number): string {
 }
 
 export function Statistics({ history }: { history: readonly Session[] }) {
-  const { totalMs, groups } = getTagDistribution(history)
+  const [period, setPeriod] = useState<StatisticsPeriod>('day')
+  const [offset, setOffset] = useState(0)
+  const range = getPeriodRange(new Date(), period, offset)
+  const { totalMs, groups } = getTagDistribution(history, range)
   const items = groups.map((group, index) => ({
     ...group,
     color: group.tag === undefined ? '#84948A' : colors[index % colors.length],
@@ -30,10 +50,48 @@ export function Statistics({ history }: { history: readonly Session[] }) {
   return (
     <View style={styles.page}>
       <Text accessibilityRole="header" style={styles.heading}>Statistics</Text>
+      <View style={styles.periods}>
+        {periods.map((option) => (
+          <Pressable
+            key={option}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: period === option }}
+            onPress={() => {
+              if (period === option) return
+              setPeriod(option)
+              setOffset(0)
+            }}
+            style={[styles.period, period === option && styles.periodSelected]}
+          >
+            <Text style={styles.periodLabel}>{option}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.range}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Previous ${period}`}
+          onPress={() => setOffset((value) => value - 1)}
+          style={styles.arrow}
+        >
+          <Text style={styles.arrowLabel}>‹</Text>
+        </Pressable>
+        <Text accessibilityLiveRegion="polite" style={styles.rangeLabel}>{formatPeriod(period, range.start, range.end)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Next ${period}`}
+          accessibilityState={{ disabled: offset === 0 }}
+          disabled={offset === 0}
+          onPress={() => setOffset((value) => Math.min(0, value + 1))}
+          style={[styles.arrow, offset === 0 && styles.disabled]}
+        >
+          <Text style={styles.arrowLabel}>›</Text>
+        </Pressable>
+      </View>
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.title}>Tag distribution</Text>
         {items.length === 0 ? (
-          <Text style={styles.muted}>Complete a focus session to see how you spent your time.</Text>
+          <Text style={styles.muted}>No completed focus sessions in this period.</Text>
         ) : (
           <>
             <Text style={styles.muted}>{formatDuration(totalMs)} of completed focus</Text>
@@ -62,6 +120,15 @@ export function Statistics({ history }: { history: readonly Session[] }) {
 const styles = StyleSheet.create({
   page: { gap: 16 },
   heading: { color: '#F4F8F4', fontSize: 26, fontWeight: '700' },
+  periods: { flexDirection: 'row', gap: 6 },
+  period: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, padding: 4, borderRadius: 10 },
+  periodSelected: { backgroundColor: '#203528' },
+  periodLabel: { color: '#F4F8F4', fontSize: 15, fontWeight: '600', textTransform: 'capitalize' },
+  range: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rangeLabel: { flex: 1, textAlign: 'center', color: '#F4F8F4', fontSize: 15 },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: '#151F19' },
+  arrowLabel: { color: '#91EDA7', fontSize: 24 },
+  disabled: { opacity: 0.35 },
   card: {
     gap: 12, padding: 18, borderRadius: 18, backgroundColor: '#151F19',
     borderWidth: 1, borderColor: '#2D4233',
