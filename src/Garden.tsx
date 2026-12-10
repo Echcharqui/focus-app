@@ -1,17 +1,34 @@
 import { useState } from 'react'
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { ImageSourcePropType } from 'react-native'
-import { formatTime } from './sessions'
+import { TagPicker } from './TagPicker'
+import { formatTime, isSameSession } from './sessions'
 import type { Session } from './sessions'
 
 type GardenProps = {
   history: Session[]
   plant: ImageSourcePropType
+  tags: readonly string[]
+  busy: boolean
+  onSaveTag: (session: Session, tag: string | undefined) => Promise<boolean>
 }
 
-export function Garden({ history, plant }: GardenProps) {
-  const [selected, setSelected] = useState<Session | null>(null)
+export function Garden({ history, plant, tags, busy, onSaveTag }: GardenProps) {
+  const [opened, setOpened] = useState<Session | null>(null)
+  const [editingTag, setEditingTag] = useState(false)
   const completed = history.filter((session) => session.outcome === 'completed')
+  const selected = opened && completed.find((session) => isSameSession(session, opened))
+
+  function closeDetails() {
+    if (editingTag) setEditingTag(false)
+    else setOpened(null)
+  }
+
+  async function saveTag(tag: string | undefined): Promise<boolean> {
+    if (!selected || !await onSaveTag(selected, tag)) return false
+    setEditingTag(false)
+    return true
+  }
 
   return (
     <View style={styles.garden}>
@@ -36,7 +53,7 @@ export function Garden({ history, plant }: GardenProps) {
                   accessibilityRole="button"
                   accessibilityLabel={`Plant grown on ${new Date(session.endedAt).toLocaleString()}, ${duration} focused`}
                   accessibilityHint="Opens session details"
-                  onPress={() => setSelected(session)}
+                  onPress={() => setOpened(session)}
                   style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
                 >
                   <View style={styles.plantFrame}>
@@ -55,25 +72,45 @@ export function Garden({ history, plant }: GardenProps) {
           animationType="fade"
           transparent
           visible
-          onRequestClose={() => setSelected(null)}
+          onRequestClose={closeDetails}
         >
-          <View style={styles.backdrop}>
-            <View style={styles.detail} accessibilityViewIsModal>
-              <Image source={plant} style={styles.detailPlant} resizeMode="contain" accessible={false} />
-              <Text accessibilityRole="header" style={styles.detailTitle}>Session complete</Text>
-              <Text style={styles.muted}>
-                {formatTime(selected.endedAt - selected.startedAt)} focused
-              </Text>
-              <Text style={styles.muted}>{new Date(selected.endedAt).toLocaleString()}</Text>
-              <Pressable
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
-                onPress={() => setSelected(null)}
-              >
-                <Text style={styles.closeText}>Done</Text>
-              </Pressable>
+          {editingTag ? (
+            <TagPicker
+              embedded
+              tags={tags}
+              selected={selected.tag}
+              busy={busy}
+              onSelect={saveTag}
+              onClose={closeDetails}
+            />
+          ) : (
+            <View style={styles.backdrop}>
+              <View style={styles.detail} accessibilityViewIsModal>
+                <Image source={plant} style={styles.detailPlant} resizeMode="contain" accessible={false} />
+                <Text accessibilityRole="header" style={styles.detailTitle}>Session complete</Text>
+                <Text style={styles.muted}>
+                  {formatTime(selected.endedAt - selected.startedAt)} focused
+                </Text>
+                <Text style={styles.muted}>{new Date(selected.endedAt).toLocaleString()}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityHint="Change the tag for this session"
+                  style={({ pressed }) => [styles.tagButton, pressed && styles.pressed]}
+                  onPress={() => setEditingTag(true)}
+                  disabled={busy}
+                >
+                  <Text style={styles.tagLabel}>{selected.tag ? `Tag: ${selected.tag}` : 'Choose tag'}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+                  onPress={closeDetails}
+                >
+                  <Text style={styles.closeText}>Done</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
+          )}
         </Modal>
       )}
     </View>
@@ -105,6 +142,11 @@ const styles = StyleSheet.create({
   },
   detailPlant: { width: '70%', height: 170 },
   detailTitle: { color: '#F4F8F4', fontSize: 22, fontWeight: '700' },
+  tagButton: {
+    alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', minHeight: 44,
+    padding: 10, marginTop: 8, borderRadius: 12, backgroundColor: '#203528',
+  },
+  tagLabel: { color: '#91EDA7', fontSize: 16, textAlign: 'center' },
   close: {
     alignSelf: 'stretch', alignItems: 'center', marginTop: 12,
     padding: 14, borderRadius: 12, backgroundColor: '#91EDA7',

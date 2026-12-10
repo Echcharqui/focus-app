@@ -12,9 +12,10 @@ type Props = {
   onCreate?: (name: string) => Promise<boolean>
   onRename?: (from: string, name: string) => Promise<boolean>
   onClose: () => void
+  embedded?: boolean
 }
 
-export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, onClose }: Props) {
+export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, onClose, embedded = false }: Props) {
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [message, setMessage] = useState('')
@@ -49,87 +50,92 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
     if (await onSelect(tag) === false) setMessage('Could not save the tag. Try again.')
   }
 
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.card} accessibilityViewIsModal>
+  const content = (
+    <KeyboardAvoidingView
+      style={styles.backdrop}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <View style={styles.card} accessibilityViewIsModal>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.heading}>Session tag</Text>
+          <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8}>
+            <Text style={styles.link}>Close</Text>
+          </Pressable>
+        </View>
+        <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
+          {[undefined, ...tags].map((tag) => (
+            <View key={tag === undefined ? 'untagged' : `tag:${tag}`} style={styles.row}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected === tag, disabled: busy }}
+                disabled={busy}
+                onPress={() => void chooseTag(tag)}
+                style={[styles.option, selected === tag && styles.selected]}
+              >
+                <Text style={styles.label}>{tag ?? 'No tag'}</Text>
+              </Pressable>
+              {onRename && tag !== undefined && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rename ${tag}`}
+                  disabled={busy}
+                  onPress={() => editTag(tag)}
+                  style={styles.rename}
+                >
+                  <Text style={styles.link}>Rename</Text>
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </ScrollView>
+        {editing !== null && (
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.heading}>Session tag</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8}>
-              <Text style={styles.link}>Close</Text>
+            <Text style={[styles.label, styles.editLabel]}>Rename {editing}</Text>
+            <Pressable
+              onPress={() => editTag(null)}
+              accessibilityRole="button"
+              disabled={busy}
+              hitSlop={8}
+            >
+              <Text style={styles.link}>Cancel</Text>
             </Pressable>
           </View>
-          <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
-            {[undefined, ...tags].map((tag) => (
-              <View key={tag === undefined ? 'untagged' : `tag:${tag}`} style={styles.row}>
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected === tag, disabled: busy }}
-                  disabled={busy}
-                  onPress={() => void chooseTag(tag)}
-                  style={[styles.option, selected === tag && styles.selected]}
-                >
-                  <Text style={styles.label}>{tag ?? 'No tag'}</Text>
-                </Pressable>
-                {onRename && tag !== undefined && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Rename ${tag}`}
-                    disabled={busy}
-                    onPress={() => editTag(tag)}
-                    style={styles.rename}
-                  >
-                    <Text style={styles.link}>Rename</Text>
-                  </Pressable>
-                )}
-              </View>
-            ))}
-          </ScrollView>
-          {editing !== null && (
-            <View style={styles.header}>
-              <Text style={[styles.label, styles.editLabel]}>Rename {editing}</Text>
-              <Pressable
-                onPress={() => editTag(null)}
-                accessibilityRole="button"
-                disabled={busy}
-                hitSlop={8}
-              >
-                <Text style={styles.link}>Cancel</Text>
-              </Pressable>
-            </View>
-          )}
-          {(onCreate || editing !== null) && (
-            <>
-              <TextInput
-                accessibilityLabel={editing === null ? 'New tag name' : 'Rename tag'}
-                value={draft}
-                editable={!busy}
-                onChangeText={(text) => {
-                  setDraft(text)
-                  setMessage('')
-                }}
-                onSubmitEditing={() => void saveTag()}
-                returnKeyType="done"
-                placeholder="New tag name"
-                placeholderTextColor="#BBC9BF"
-                style={styles.input}
-              />
-              <Pressable
-                accessibilityRole="button"
-                disabled={disabled}
-                onPress={() => void saveTag()}
-                style={[styles.create, disabled && styles.disabled]}
-              >
-                <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save name'}</Text>
-              </Pressable>
-            </>
-          )}
-          {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
-        </View>
-      </KeyboardAvoidingView>
+        )}
+        {(onCreate || editing !== null) && (
+          <>
+            <TextInput
+              accessibilityLabel={editing === null ? 'New tag name' : 'Rename tag'}
+              value={draft}
+              editable={!busy}
+              onChangeText={(text) => {
+                setDraft(text)
+                setMessage('')
+              }}
+              onSubmitEditing={() => void saveTag()}
+              returnKeyType="done"
+              placeholder="New tag name"
+              placeholderTextColor="#BBC9BF"
+              style={styles.input}
+            />
+            <Pressable
+              accessibilityRole="button"
+              disabled={disabled}
+              onPress={() => void saveTag()}
+              style={[styles.create, disabled && styles.disabled]}
+            >
+              <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save name'}</Text>
+            </Pressable>
+          </>
+        )}
+        {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+      </View>
+    </KeyboardAvoidingView>
+  )
+
+  if (embedded) return content
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      {content}
     </Modal>
   )
 }

@@ -10,7 +10,7 @@ import {
 } from './src/reminders'
 import { readSessions, saveSessions } from './src/storage'
 import {
-  findTag, formatTime, isSameSession, renameSessionTag, resolveSession, setSessionTag,
+  findTag, formatTime, isSameSession, renameSessionTag, resolveSession, setActiveSessionTag, setSessionTag,
   startSession, stopwatchMinimumMs,
 } from './src/sessions'
 import type { Session, SessionMode, SessionState } from './src/sessions'
@@ -55,6 +55,7 @@ function FocusApp() {
   const [screen, setScreen] = useState<(typeof tabs)[number]['id']>('focus')
   const [result, setResult] = useState<Session | null>(null)
   const [editingSession, setEditingSession] = useState<Session | null>(null)
+  const [choosingActiveTag, setChoosingActiveTag] = useState(false)
   const [tappedReminder, setTappedReminder] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
   const [error, setError] = useState('')
@@ -114,6 +115,7 @@ function FocusApp() {
       setState(next)
       if (previous.active && !next.active) {
         const finished = next.history[0]
+        setChoosingActiveTag(false)
         setResult(finished)
         setScreen('focus')
         if (finished.endedAt < previous.active.deadline) {
@@ -186,15 +188,30 @@ function FocusApp() {
     return true
   }
 
-  async function saveResultTag(tag: string | undefined): Promise<boolean> {
-    if (!editingSession || !current.current || writing.current) return false
-    const updated = setSessionTag(current.current, editingSession, tag)
+  async function saveSessionTag(session: Session, tag: string | undefined): Promise<boolean> {
+    if (!current.current || writing.current) return false
+    const updated = setSessionTag(current.current, session, tag)
     if (!updated || !await change(() => updated)) return false
 
-    setResult((previous) => previous && isSameSession(previous, editingSession)
+    setResult((previous) => previous && isSameSession(previous, session)
       ? { ...previous, tag }
       : previous)
+    return true
+  }
+
+  async function saveResultTag(tag: string | undefined): Promise<boolean> {
+    if (!editingSession || !await saveSessionTag(editingSession, tag)) return false
     setEditingSession(null)
+    return true
+  }
+
+  async function saveActiveTag(tag: string | undefined): Promise<boolean> {
+    const previous = current.current
+    if (!active || previous?.active !== active || writing.current) return false
+
+    const updated = setActiveSessionTag(previous, tag)
+    if (!updated || !await change(() => updated)) return false
+    setChoosingActiveTag(false)
     return true
   }
 
@@ -263,7 +280,13 @@ function FocusApp() {
             <Text style={styles.muted}>Loading sessions…</Text>
           )
         ) : screen === 'garden' ? (
-          <Garden history={state.history} plant={plantArt.completed} />
+          <Garden
+            history={state.history}
+            plant={plantArt.completed}
+            tags={state.tags ?? []}
+            busy={busy}
+            onSaveTag={saveSessionTag}
+          />
         ) : screen === 'statistics' ? (
           <Statistics history={state.history} />
         ) : screen === 'history' ? (
@@ -345,7 +368,15 @@ function FocusApp() {
                   (previous) => resolveSession(previous, Date.now()),
                 )} disabled={busy} />
               ) : (
-                <Action title={stopwatch ? 'Stop focus' : 'Give up'} onPress={stopFocus} disabled={busy} secondary />
+                <>
+                  <Action
+                    title={active.tag ? `Tag: ${active.tag}` : 'Choose tag'}
+                    onPress={() => setChoosingActiveTag(true)}
+                    disabled={busy}
+                    secondary
+                  />
+                  <Action title={stopwatch ? 'Stop focus' : 'Give up'} onPress={stopFocus} disabled={busy} secondary />
+                </>
               )
             ) : (
               <>
@@ -410,6 +441,15 @@ function FocusApp() {
           </>
         )}
       </ScrollView>
+      {choosingActiveTag && active && state && (
+        <TagPicker
+          tags={state.tags ?? []}
+          selected={active.tag}
+          busy={busy}
+          onSelect={saveActiveTag}
+          onClose={() => setChoosingActiveTag(false)}
+        />
+      )}
       {editingSession && state && (
         <TagPicker
           tags={state.tags ?? []}

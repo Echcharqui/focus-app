@@ -98,6 +98,17 @@ export function isSameSession(first: Session, second: Session): boolean {
     && first.endedAt === second.endedAt
 }
 
+export function setActiveSessionTag(
+  state: SessionState,
+  tag: string | undefined,
+): SessionState | null {
+  const active = state.active
+  if (!active || (tag !== undefined && !state.tags?.includes(tag))) return null
+  if (active.tag === tag) return state
+
+  return { ...state, active: { ...active, tag } }
+}
+
 export function setSessionTag(
   state: SessionState,
   target: Session,
