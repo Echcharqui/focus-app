@@ -3,28 +3,35 @@ import {
   KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native'
 import { findTag } from './sessions'
+import { defaultTagColor, getTagColor, tagPalette } from './tagColors'
+import type { TagColor, TagColorSetting } from './tagColors'
 
 type Props = {
   tags: readonly string[]
+  tagColors: readonly TagColorSetting[]
   selected: string | undefined
   busy: boolean
   onSelect: (tag: string | undefined) => void | Promise<boolean>
-  onCreate?: (name: string) => Promise<boolean>
-  onRename?: (from: string, name: string) => Promise<boolean>
+  onCreate?: (name: string, color: TagColor) => Promise<boolean>
+  onRename?: (from: string, name: string, color: TagColor) => Promise<boolean>
   onClose: () => void
   embedded?: boolean
 }
 
-export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, onClose, embedded = false }: Props) {
+export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate, onRename, onClose, embedded = false }: Props) {
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
+  const [draftColor, setDraftColor] = useState<TagColor | undefined>()
   const [message, setMessage] = useState('')
   const name = draft.trim()
   const disabled = busy || !name
+  const color = draftColor ?? defaultTagColor(tags.length)
 
   function editTag(tag: string | null) {
     setEditing(tag)
     setDraft(tag ?? '')
+    const savedColor = tag === null ? undefined : getTagColor(tag, tags, tagColors)
+    setDraftColor(tagPalette.find((item) => item.hex === savedColor)?.hex)
     setMessage('')
   }
 
@@ -32,7 +39,7 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
     if (disabled) return
     setMessage('')
     if (editing === null) {
-      if (onCreate && !await onCreate(name)) setMessage('Could not save the tag. Try again.')
+      if (onCreate && !await onCreate(name, color)) setMessage('Could not save the tag. Try again.')
       return
     }
 
@@ -41,7 +48,7 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
       setMessage('A tag with that name already exists.')
       return
     }
-    if (onRename && await onRename(editing, name)) editTag(null)
+    if (onRename && await onRename(editing, name, color)) editTag(null)
     else setMessage('Could not save the tag. Try again.')
   }
 
@@ -72,17 +79,18 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
                 onPress={() => void chooseTag(tag)}
                 style={[styles.option, selected === tag && styles.selected]}
               >
-                <Text style={styles.label}>{tag ?? 'No tag'}</Text>
+                <View style={[styles.dot, { backgroundColor: getTagColor(tag, tags, tagColors) }]} />
+                <Text style={[styles.label, styles.editLabel]}>{tag ?? 'No tag'}</Text>
               </Pressable>
               {onRename && tag !== undefined && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Rename ${tag}`}
+                  accessibilityLabel={`Edit ${tag}`}
                   disabled={busy}
                   onPress={() => editTag(tag)}
                   style={styles.rename}
                 >
-                  <Text style={styles.link}>Rename</Text>
+                  <Text style={styles.link}>Edit</Text>
                 </Pressable>
               )}
             </View>
@@ -90,7 +98,7 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
         </ScrollView>
         {editing !== null && (
           <View style={styles.header}>
-            <Text style={[styles.label, styles.editLabel]}>Rename {editing}</Text>
+            <Text style={[styles.label, styles.editLabel]}>Edit {editing}</Text>
             <Pressable
               onPress={() => editTag(null)}
               accessibilityRole="button"
@@ -117,13 +125,28 @@ export function TagPicker({ tags, selected, busy, onSelect, onCreate, onRename, 
               placeholderTextColor="#BBC9BF"
               style={styles.input}
             />
+            <View style={styles.palette}>
+              {tagPalette.map(({ name: colorName, hex }) => (
+                <Pressable
+                  key={hex}
+                  accessibilityRole="radio"
+                  accessibilityLabel={colorName}
+                  accessibilityState={{ checked: color === hex, disabled: busy }}
+                  disabled={busy}
+                  onPress={() => setDraftColor(hex)}
+                  style={[styles.swatch, { backgroundColor: hex }]}
+                >
+                  {color === hex && <Text style={styles.check}>✓</Text>}
+                </Pressable>
+              ))}
+            </View>
             <Pressable
               accessibilityRole="button"
               disabled={disabled}
               onPress={() => void saveTag()}
               style={[styles.create, disabled && styles.disabled]}
             >
-              <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save name'}</Text>
+              <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save changes'}</Text>
             </Pressable>
           </>
         )}
@@ -152,7 +175,11 @@ const styles = StyleSheet.create({
   list: { maxHeight: 220, flexGrow: 0, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rename: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  option: { flex: 1, padding: 12, borderRadius: 10, minHeight: 44, justifyContent: 'center' },
+  option: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, minHeight: 44 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  palette: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  swatch: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  check: { color: '#0B100D', fontSize: 18, fontWeight: '700' },
   selected: { backgroundColor: '#203528' },
   label: { color: '#F4F8F4', fontSize: 16 },
   editLabel: { flexShrink: 1 },

@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Image, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, AppState, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { focusGuard, syncDeepFocus } from './src/deepFocus'
+import { DeepFocusSettings } from './src/DeepFocusSettings'
 import { Garden } from './src/Garden'
 import { Statistics } from './src/Statistics'
+import { SessionNoteEditor } from './src/SessionNoteEditor'
 import { TagPicker } from './src/TagPicker'
+import type { TagColor } from './src/tagColors'
 import {
   cancelReminder, reminderId, restoreReminders, scheduleReminder, subscribeToReminderTaps,
 } from './src/reminders'
 import { readSessions, saveSessions } from './src/storage'
 import {
-  findTag, formatTime, isSameSession, renameSessionTag, resolveSession, setActiveSessionTag, setSessionTag,
+  findTag, formatTime, isSameSession, renameSessionTag, resolveSession, setActiveSessionTag, setSessionNote, setSessionTag,
   startSession, stopwatchMinimumMs,
 } from './src/sessions'
 import type { Session, SessionMode, SessionState } from './src/sessions'
@@ -55,6 +59,9 @@ function FocusApp() {
   const [screen, setScreen] = useState<(typeof tabs)[number]['id']>('focus')
   const [result, setResult] = useState<Session | null>(null)
   const [editingSession, setEditingSession] = useState<Session | null>(null)
+  const [editingNote, setEditingNote] = useState<Session | null>(null)
+  const [configuringDeepFocus, setConfiguringDeepFocus] = useState(false)
+  const [guardPermission, setGuardPermission] = useState(false)
   const [choosingActiveTag, setChoosingActiveTag] = useState(false)
   const [tappedReminder, setTappedReminder] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now)
@@ -72,7 +79,10 @@ function FocusApp() {
         await saveSessions(restored)
         setResult(restored.history[0])
       }
-      await restoreReminders(restored).catch(reportReminderError)
+      await Promise.all([
+        restoreReminders(restored).catch(reportReminderError),
+        syncDeepFocus(restored.active).catch(reportGuardError),
+      ])
       current.current = restored
       setNow(Date.now())
       setState(restored)
@@ -86,6 +96,19 @@ function FocusApp() {
   }, [load])
 
   useEffect(() => subscribeToReminderTaps(setTappedReminder), [])
+
+  useEffect(() => {
+    const guard = focusGuard
+    if (!guard) return
+    const check = () => {
+      void guard.isEnabled().then(setGuardPermission, reportGuardError)
+    }
+    check()
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status === 'active') check()
+    })
+    return () => subscription.remove()
+  }, [])
 
   useEffect(() => {
     if (!tappedReminder || !state) return
@@ -113,6 +136,14 @@ function FocusApp() {
       current.current = next
       setNow(Date.now())
       setState(next)
+      if (Boolean(previous.active) !== Boolean(next.active)) {
+        await syncDeepFocus(next.active).catch((error: unknown) => {
+          reportGuardError(error)
+          if (next.active?.deepFocusBlockedApps) {
+            Alert.alert('Deep Focus could not start', 'Your timer is running. End the session and try again.')
+          }
+        })
+      }
       if (previous.active && !next.active) {
         const finished = next.history[0]
         setChoosingActiveTag(false)
@@ -163,7 +194,7 @@ function FocusApp() {
     setChoosingTag(false)
   }
 
-  async function createTag(name: string): Promise<boolean> {
+  async function createTag(name: string, color: TagColor): Promise<boolean> {
     const tag = name.trim()
     if (!tag || !current.current || writing.current) return false
 
@@ -174,28 +205,48 @@ function FocusApp() {
       return true
     }
 
-    const saved = await change((previous) => ({ ...previous, tags: [...tags, tag] }))
+    const saved = await change((previous) => ({
+      ...previous,
+      tags: [...tags, tag],
+      tagColors: [...(previous.tagColors ?? []), { tag, color }],
+    }))
     if (saved) selectTag(tag)
     return saved
   }
 
-  async function renameTag(from: string, name: string): Promise<boolean> {
+  async function renameTag(from: string, name: string, color: TagColor): Promise<boolean> {
     if (!current.current || writing.current) return false
-    const next = renameSessionTag(current.current, from, name)
+    const next = renameSessionTag(current.current, from, name, color)
     if (!next || !await change(() => next)) return false
 
     setSelectedTag((selected) => selected === from ? name.trim() : selected)
     return true
   }
 
-  async function saveSessionTag(session: Session, tag: string | undefined): Promise<boolean> {
+  async function saveSessionDetails(
+    session: Session,
+    update: (state: SessionState) => SessionState | null,
+  ): Promise<boolean> {
     if (!current.current || writing.current) return false
-    const updated = setSessionTag(current.current, session, tag)
+    const updated = update(current.current)
     if (!updated || !await change(() => updated)) return false
 
-    setResult((previous) => previous && isSameSession(previous, session)
-      ? { ...previous, tag }
-      : previous)
+    const refreshed = updated.history.find((entry) => isSameSession(entry, session))
+    setResult((previous) => previous && refreshed && isSameSession(previous, session) ? refreshed : previous)
+    return true
+  }
+
+  function saveSessionTag(session: Session, tag: string | undefined): Promise<boolean> {
+    return saveSessionDetails(session, (previous) => setSessionTag(previous, session, tag))
+  }
+
+  function saveSessionNote(session: Session, note: string): Promise<boolean> {
+    return saveSessionDetails(session, (previous) => setSessionNote(previous, session, note))
+  }
+
+  async function saveResultNote(note: string): Promise<boolean> {
+    if (!editingNote || !await saveSessionNote(editingNote, note)) return false
+    setEditingNote(null)
     return true
   }
 
@@ -237,10 +288,31 @@ function FocusApp() {
     )
   }
 
-  function startFocus() {
+  async function startFocus() {
     if (mode === 'timer' && minutes === undefined) return
     Keyboard.dismiss()
-    void change((previous) => startSession(previous, minutes ?? 0, Date.now(), selectedTag, mode))
+    const start = (useDeepFocus: boolean) => {
+      void change((previous) => startSession(previous, minutes ?? 0, Date.now(), selectedTag, mode, useDeepFocus))
+    }
+    const settings = current.current?.deepFocus
+    if (focusGuard && settings?.enabled && settings.blockedApps.length > 0) {
+      const ready = await focusGuard.isEnabled().catch((error: unknown) => {
+        reportGuardError(error)
+        return false
+      })
+      setGuardPermission(ready)
+      if (!ready) {
+        Alert.alert('Deep Focus needs Android access', 'Enable Usage Access and display over other apps to block your selected apps.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Start without Deep Focus', onPress: () => start(false) },
+          { text: 'Open setup', onPress: () => setConfiguringDeepFocus(true) },
+        ])
+        return
+      }
+      start(true)
+    } else {
+      start(false)
+    }
   }
 
   const progress = active
@@ -284,11 +356,13 @@ function FocusApp() {
             history={state.history}
             plant={plantArt.completed}
             tags={state.tags ?? []}
+            tagColors={state.tagColors ?? []}
             busy={busy}
             onSaveTag={saveSessionTag}
+            onSaveNote={saveSessionNote}
           />
         ) : screen === 'statistics' ? (
-          <Statistics history={state.history} />
+          <Statistics history={state.history} tags={state.tags ?? []} tagColors={state.tagColors ?? []} />
         ) : screen === 'history' ? (
           <>
             <Text accessibilityRole="header" style={styles.heading}>Session history</Text>
@@ -323,6 +397,17 @@ function FocusApp() {
               disabled={busy}
               secondary
             />
+            {result.outcome === 'completed' && (
+              <>
+                {result.note && <Text numberOfLines={3} style={styles.muted}>{result.note}</Text>}
+                <Action
+                  title={result.note ? 'Edit note' : 'Add note'}
+                  onPress={() => setEditingNote(result)}
+                  disabled={busy}
+                  secondary
+                />
+              </>
+            )}
             <Action title="New session" onPress={() => setResult(null)} />
             <Action title="View history" secondary onPress={() => {
               setResult(null)
@@ -423,12 +508,21 @@ function FocusApp() {
                 {choosingTag && (
                   <TagPicker
                     tags={state.tags ?? []}
+                    tagColors={state.tagColors ?? []}
                     selected={selectedTag}
                     busy={busy}
                     onSelect={selectTag}
                     onCreate={createTag}
                     onRename={renameTag}
                     onClose={() => setChoosingTag(false)}
+                  />
+                )}
+                {focusGuard && (
+                  <Action
+                    title={state.deepFocus?.enabled && guardPermission ? 'Deep Focus: On' : 'Deep Focus: Off'}
+                    onPress={() => setConfiguringDeepFocus(true)}
+                    disabled={busy}
+                    secondary
                   />
                 )}
                 <Action
@@ -441,9 +535,35 @@ function FocusApp() {
           </>
         )}
       </ScrollView>
+      {configuringDeepFocus && state && (
+        <DeepFocusSettings
+          settings={state.deepFocus ?? { enabled: false, blockedApps: [] }}
+          busy={busy}
+          onChange={(deepFocus) => void change((previous) => ({ ...previous, deepFocus }))}
+          onClose={() => setConfiguringDeepFocus(false)}
+        />
+      )}
+      {editingNote && (
+        <Modal
+          transparent
+          visible
+          animationType="fade"
+          onRequestClose={() => {
+            if (!busy) setEditingNote(null)
+          }}
+        >
+          <SessionNoteEditor
+            note={editingNote.note}
+            busy={busy}
+            onSave={saveResultNote}
+            onClose={() => setEditingNote(null)}
+          />
+        </Modal>
+      )}
       {choosingActiveTag && active && state && (
         <TagPicker
           tags={state.tags ?? []}
+          tagColors={state.tagColors ?? []}
           selected={active.tag}
           busy={busy}
           onSelect={saveActiveTag}
@@ -453,6 +573,7 @@ function FocusApp() {
       {editingSession && state && (
         <TagPicker
           tags={state.tags ?? []}
+          tagColors={state.tagColors ?? []}
           selected={editingSession.tag}
           busy={busy}
           onSelect={saveResultTag}
@@ -461,6 +582,10 @@ function FocusApp() {
       )}
     </SafeAreaView>
   )
+}
+
+function reportGuardError(error: unknown) {
+  console.warn('Could not update Deep Focus.', error)
 }
 
 function reportReminderError(error: unknown) {

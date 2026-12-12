@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import type { ImageSourcePropType } from 'react-native'
+import { SessionNoteEditor } from './SessionNoteEditor'
 import { TagPicker } from './TagPicker'
+import type { TagColorSetting } from './tagColors'
 import { formatTime, isSameSession } from './sessions'
 import type { Session } from './sessions'
 
@@ -9,24 +11,33 @@ type GardenProps = {
   history: Session[]
   plant: ImageSourcePropType
   tags: readonly string[]
+  tagColors: readonly TagColorSetting[]
   busy: boolean
   onSaveTag: (session: Session, tag: string | undefined) => Promise<boolean>
+  onSaveNote: (session: Session, note: string) => Promise<boolean>
 }
 
-export function Garden({ history, plant, tags, busy, onSaveTag }: GardenProps) {
+export function Garden({ history, plant, tags, tagColors, busy, onSaveTag, onSaveNote }: GardenProps) {
   const [opened, setOpened] = useState<Session | null>(null)
-  const [editingTag, setEditingTag] = useState(false)
+  const [editing, setEditing] = useState<'tag' | 'note' | null>(null)
   const completed = history.filter((session) => session.outcome === 'completed')
   const selected = opened && completed.find((session) => isSameSession(session, opened))
 
   function closeDetails() {
-    if (editingTag) setEditingTag(false)
+    if (editing === 'note' && busy) return
+    if (editing) setEditing(null)
     else setOpened(null)
   }
 
   async function saveTag(tag: string | undefined): Promise<boolean> {
     if (!selected || !await onSaveTag(selected, tag)) return false
-    setEditingTag(false)
+    setEditing(null)
+    return true
+  }
+
+  async function saveNote(note: string): Promise<boolean> {
+    if (!selected || !await onSaveNote(selected, note)) return false
+    setEditing(null)
     return true
   }
 
@@ -74,13 +85,21 @@ export function Garden({ history, plant, tags, busy, onSaveTag }: GardenProps) {
           visible
           onRequestClose={closeDetails}
         >
-          {editingTag ? (
+          {editing === 'tag' ? (
             <TagPicker
               embedded
               tags={tags}
+              tagColors={tagColors}
               selected={selected.tag}
               busy={busy}
               onSelect={saveTag}
+              onClose={closeDetails}
+            />
+          ) : editing === 'note' ? (
+            <SessionNoteEditor
+              note={selected.note}
+              busy={busy}
+              onSave={saveNote}
               onClose={closeDetails}
             />
           ) : (
@@ -96,10 +115,19 @@ export function Garden({ history, plant, tags, busy, onSaveTag }: GardenProps) {
                   accessibilityRole="button"
                   accessibilityHint="Change the tag for this session"
                   style={({ pressed }) => [styles.tagButton, pressed && styles.pressed]}
-                  onPress={() => setEditingTag(true)}
+                  onPress={() => setEditing('tag')}
                   disabled={busy}
                 >
                   <Text style={styles.tagLabel}>{selected.tag ? `Tag: ${selected.tag}` : 'Choose tag'}</Text>
+                </Pressable>
+                {selected.note && <Text numberOfLines={3} style={styles.muted}>{selected.note}</Text>}
+                <Pressable
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.tagButton, pressed && styles.pressed]}
+                  onPress={() => setEditing('note')}
+                  disabled={busy}
+                >
+                  <Text style={styles.tagLabel}>{selected.note ? 'Edit note' : 'Add note'}</Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"

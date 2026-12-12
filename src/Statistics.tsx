@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { getPeriodRange, getTagDistribution } from './focusStatistics'
 import type { StatisticsPeriod } from './focusStatistics'
 import type { Session } from './sessions'
+import { getTagColor } from './tagColors'
+import type { TagColorSetting } from './tagColors'
 
 const periods = ['day', 'week', 'month', 'year'] as const
 
@@ -19,7 +21,6 @@ function formatPeriod(period: StatisticsPeriod, start: Date, end: Date): string 
   return String(start.getFullYear())
 }
 
-const colors = ['#91EDA7', '#F1D994', '#81BDF3', '#D6B3F3', '#F5A996', '#80D5CB']
 
 function formatDuration(ms: number): string {
   const seconds = Math.floor(ms / 1000)
@@ -36,14 +37,18 @@ function formatShare(share: number): string {
   return `${Math.round(share * 100)}%`
 }
 
-export function Statistics({ history }: { history: readonly Session[] }) {
+export function Statistics({ history, tags, tagColors }: {
+  history: readonly Session[]
+  tags: readonly string[]
+  tagColors: readonly TagColorSetting[]
+}) {
   const [period, setPeriod] = useState<StatisticsPeriod>('day')
   const [offset, setOffset] = useState(0)
   const range = getPeriodRange(new Date(), period, offset)
   const { totalMs, groups } = getTagDistribution(history, range)
-  const items = groups.map((group, index) => ({
+  const items = groups.map((group) => ({
     ...group,
-    color: group.tag === undefined ? '#84948A' : colors[index % colors.length],
+    color: getTagColor(group.tag, tags, tagColors),
     key: group.tag === undefined ? 'untagged' : `tag:${group.tag}`,
   }))
 
