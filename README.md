@@ -1,94 +1,104 @@
 # Focus App
 
-Focus App is an Android productivity app built with Expo and React Native. Start a countdown or stopwatch, grow a plant as you focus, and review your sessions over time.
+Focus App is an Android productivity app that turns focus sessions into a garden. Run a countdown or stopwatch, grow a plant when you finish, and see how your focus time changes over time.
 
 ## Features
 
-- **Focus** — Run a countdown or stopwatch, tag a session, and add a note.
-- **Garden** — Browse the plants from your completed sessions.
-- **History and statistics** — Review past sessions and see how much time you've spent focusing over different periods.
-- **Deep Focus** — Choose which apps to block during a session. Focus App shows a return prompt when you open one of them. See [Android Deep Focus](docs/deep-focus.md) for setup and permissions.
+- **Focus** — Set a custom countdown or use the stopwatch. Add tags and notes to your sessions.
+- **Garden** — Browse plants earned from completed sessions.
+- **History and Statistics** — Review past sessions and see focus time by period or tag.
+- **Deep Focus** — Choose apps to block during a session. If you open a selected app, Focus App displays a prompt to return to your timer.
 
-## Getting started
+## Run on Android
 
-Install Git, npm, and Node.js 22 (22.13 or later) or 24 (24.3 or later). You'll need an Android device or emulator to run the app.
+Use Node.js 24 LTS (24.3 or later), npm, and an Android device or emulator. Focus App uses a custom Kotlin module and runs in an [Expo development build](https://docs.expo.dev/develop/development-builds/introduction/).
+
+Install the project dependencies:
 
 ```bash
-git clone https://github.com/Echcharqui/focus-app.git
-cd focus-app
 npm ci
 ```
 
-### Run on Android
-
-Deep Focus uses a custom native module, so use an [Expo development build](https://docs.expo.dev/develop/development-builds/introduction/) to run it.
-
-1. Install an Android development APK for this project. If you have access to its Expo project, you can create one with the configured [EAS build profile](eas.json).
-
-   ```bash
-   npx eas-cli@latest login
-   npx eas-cli@latest build --platform android --profile development
-   ```
-
-   With a [local Android development environment](https://docs.expo.dev/guides/local-app-development/), you can also build and install it with `npm run android`.
-
-2. Start Metro from the project directory.
-
-   ```bash
-   npx expo start --dev-client
-   ```
-
-3. Open the installed Focus App development build and connect to the Metro server. Rebuild the APK after changing the Kotlin module or native app configuration.
-
-## Project structure
-
-| Path | Purpose |
-| --- | --- |
-| [App.tsx](App.tsx) | Root component and drawer navigation |
-| [src/screens/](src/screens/) | Focus, Garden, History, and Statistics screens |
-| [src/features/focus/](src/features/focus/) | Session logic, on-device storage, and reminders |
-| [modules/focus-guard/](modules/focus-guard/) | Android Expo module for Deep Focus |
-| [assets/](assets/) | App icons and plant artwork |
-| [docs/deep-focus.md](docs/deep-focus.md) | Deep Focus behavior, permissions, and device verification |
-
-<details>
-<summary>How session data flows</summary>
-
-```mermaid
-flowchart TD
-    Screens["Focus, Garden, History, Statistics"] <-->|"State and actions"| Sessions["useSessions"]
-    Sessions --> Rules["Session rules"]
-    Sessions <--> Storage["On-device storage"]
-    Sessions --> Reminders["Local notifications"]
-    Sessions --> Guard["Deep Focus · Android"]
-```
-
-</details>
-
-<details>
-<summary>How the source is organized</summary>
-
-```mermaid
-flowchart TD
-    Entry["index.ts"] --> App["App.tsx"]
-    App --> Screens["src/screens/"]
-    Screens --> UI["src/components/"]
-    Screens --> Focus["src/features/focus/"]
-    Focus --> Guard["modules/focus-guard/"]
-```
-
-</details>
-
-## Contributing
-
-Report bugs or suggest improvements through [GitHub Issues](https://github.com/Echcharqui/focus-app/issues). For a bug, include steps to reproduce, what you expected, and your Android version.
-
-Run lint and type checking before opening a pull request.
+**If the development build is already installed**, start Metro:
 
 ```bash
-npx expo lint
-npx tsc --noEmit
+npx expo start --dev-client
 ```
+
+Scan the terminal QR code with your Android phone or press `a` in Expo CLI to open a connected Android device or emulator.
+
+**If you need a development build**, use one of these options:
+
+- With the [Android SDK and a JDK](https://docs.expo.dev/guides/local-app-development/) installed, run `npx expo run:android --device` to build and install locally.
+- With access to the configured Expo project, run `npx eas-cli@latest build --platform android --profile development`, then install the APK from the build page.
+
+Rebuild the APK after changing native dependencies, Android configuration, or the Kotlin module. TypeScript changes load through Metro.
+
+## Android Deep Focus
+
+Deep Focus is optional. A native Android foreground service checks which app is active during a guarded session and shows a return prompt only for apps on your block list.
+
+| Android access | Purpose |
+| --- | --- |
+| Usage Access | Detects the active app during a guarded session. App activity is processed in memory. The selected block list stays on the device. |
+| Display over other apps | Shows the return prompt over a selected app. Other apps remain usable. |
+| Foreground service | Runs the monitoring while Deep Focus is active. Its notification provides a stop action when notifications are allowed. |
+
+Monitoring ends when the session finishes, when either required permission is revoked, or when you stop Deep Focus from its notification. The notification action stops monitoring and leaves the timer running.
+
+## Architecture
+
+`index.ts` registers the app. The React Navigation drawer in `App.tsx` opens the four screens. They share the session state and actions provided by `useSessions`.
+
+```mermaid
+---
+config:
+  flowchart:
+    useMaxWidth: false
+    nodeSpacing: 14
+    rankSpacing: 20
+    padding: 8
+---
+flowchart TD
+    App["index.ts → App.tsx"] --> Screens["Focus · Garden · History · Statistics"]
+    Screens <--> Sessions["useSessions"]
+    Sessions --> Storage["Local storage"]
+    Sessions --> Reminders["Reminders"]
+    Sessions --> Guard["Android Deep Focus"]
+```
+
+<details>
+<summary>Project file map</summary>
+
+```mermaid
+---
+config:
+  flowchart:
+    useMaxWidth: false
+    nodeSpacing: 5
+    rankSpacing: 16
+    padding: 5
+---
+flowchart LR
+    Root["Focus App"] --- Entry["index.ts · App.tsx"]
+    Root --- Screens["src/screens/"]
+    Root --- UI["src/components/"]
+    Root --- Focus["src/features/focus/"]
+    Root --- Guard["modules/focus-guard/"]
+    Root --- Assets["assets/"]
+    Entry -.- Start["Startup and navigation"]
+    Screens -.- Views["Screen UI"]
+    UI -.- Shared["Shared UI and styles"]
+    Focus -.- Sessions["Sessions, storage, reminders"]
+    Guard -.- Deep["Android Deep Focus"]
+    Assets -.- Art["Icons and plant art"]
+    classDef group stroke:#B42332,stroke-width:2px;
+    classDef note fill:none,stroke:none;
+    class Entry,Screens,UI,Focus,Guard,Assets group;
+    class Start,Views,Shared,Sessions,Deep,Art note;
+```
+
+</details>
 
 ## License
 

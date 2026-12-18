@@ -43,3 +43,7 @@ yarn-error.*
 # Generated output for the local Android module
 /modules/focus-guard/android/.gradle/
 /modules/focus-guard/android/build/
+
+# Local notes and collaboration instructions
+/AGENTS.md
+/docs/
