@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { emptyState } from './sessions'
-import type { ActiveSession, SessionState } from './sessions'
+import { emptyState } from '../model/sessions'
+import type { ActiveSession, SessionState } from '../model/sessions'
 
 const storageKey = 'focus-app.sessions.v1'
 

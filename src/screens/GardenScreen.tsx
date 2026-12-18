@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
-import type { ImageSourcePropType } from 'react-native'
-import { SessionNoteEditor } from './SessionNoteEditor'
-import { TagPicker } from './TagPicker'
-import type { TagColorSetting } from './tagColors'
-import { formatTime, isSameSession } from './sessions'
-import type { Session } from './sessions'
+import { plantArt } from '@/features/focus/plantArt'
+import { SessionNoteEditor } from '@/features/focus/components/SessionNoteEditor'
+import { TagPicker } from '@/features/focus/components/TagPicker'
+import type { TagColorSetting } from '@/features/focus/model/tagColors'
+import { formatTime, isSameSession } from '@/features/focus/model/sessions'
+import type { Session } from '@/features/focus/model/sessions'
 
-type GardenProps = {
+type GardenScreenProps = {
+  isFocused: boolean
   history: Session[]
-  plant: ImageSourcePropType
   tags: readonly string[]
   tagColors: readonly TagColorSetting[]
   busy: boolean
@@ -17,7 +17,7 @@ type GardenProps = {
   onSaveNote: (session: Session, note: string) => Promise<boolean>
 }
 
-export function Garden({ history, plant, tags, tagColors, busy, onSaveTag, onSaveNote }: GardenProps) {
+export function GardenScreen({ isFocused, history, tags, tagColors, busy, onSaveTag, onSaveNote }: GardenScreenProps) {
   const [opened, setOpened] = useState<Session | null>(null)
   const [editing, setEditing] = useState<'tag' | 'note' | null>(null)
   const completed = history.filter((session) => session.outcome === 'completed')
@@ -68,7 +68,7 @@ export function Garden({ history, plant, tags, tagColors, busy, onSaveTag, onSav
                   style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
                 >
                   <View style={styles.plantFrame}>
-                    <Image source={plant} style={styles.plant} resizeMode="contain" accessible={false} />
+                    <Image source={plantArt.completed} style={styles.plant} resizeMode="contain" accessible={false} />
                   </View>
                   <Text style={styles.duration}>{duration}</Text>
                 </Pressable>
@@ -82,7 +82,7 @@ export function Garden({ history, plant, tags, tagColors, busy, onSaveTag, onSav
         <Modal
           animationType="fade"
           transparent
-          visible
+          visible={isFocused}
           onRequestClose={closeDetails}
         >
           {editing === 'tag' ? (
@@ -105,7 +105,7 @@ export function Garden({ history, plant, tags, tagColors, busy, onSaveTag, onSav
           ) : (
             <View style={styles.backdrop}>
               <View style={styles.detail} accessibilityViewIsModal>
-                <Image source={plant} style={styles.detailPlant} resizeMode="contain" accessible={false} />
+                <Image source={plantArt.completed} style={styles.detailPlant} resizeMode="contain" accessible={false} />
                 <Text accessibilityRole="header" style={styles.detailTitle}>Session complete</Text>
                 <Text style={styles.muted}>
                   {formatTime(selected.endedAt - selected.startedAt)} focused

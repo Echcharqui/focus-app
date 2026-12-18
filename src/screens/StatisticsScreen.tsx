@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { getPeriodRange, getTagDistribution } from './focusStatistics'
-import type { StatisticsPeriod } from './focusStatistics'
-import type { Session } from './sessions'
-import { getTagColor } from './tagColors'
-import type { TagColorSetting } from './tagColors'
+import { getPeriodRange, getTagDistribution } from '@/features/focus/model/focusStatistics'
+import type { StatisticsPeriod } from '@/features/focus/model/focusStatistics'
+import type { Session } from '@/features/focus/model/sessions'
+import { getTagColor } from '@/features/focus/model/tagColors'
+import type { TagColorSetting } from '@/features/focus/model/tagColors'
 
 const periods = ['day', 'week', 'month', 'year'] as const
 
@@ -37,7 +37,7 @@ function formatShare(share: number): string {
   return `${Math.round(share * 100)}%`
 }
 
-export function Statistics({ history, tags, tagColors }: {
+export function StatisticsScreen({ history, tags, tagColors }: {
   history: readonly Session[]
   tags: readonly string[]
   tagColors: readonly TagColorSetting[]

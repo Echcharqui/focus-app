@@ -2,9 +2,9 @@ import { useState } from 'react'
 import {
   KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native'
-import { findTag } from './sessions'
-import { defaultTagColor, getTagColor, tagPalette } from './tagColors'
-import type { TagColor, TagColorSetting } from './tagColors'
+import { findTag } from '../model/sessions'
+import { defaultTagColor, getTagColor, tagPalette } from '../model/tagColors'
+import type { TagColor, TagColorSetting } from '../model/tagColors'
 
 type Props = {
   tags: readonly string[]
@@ -16,9 +16,10 @@ type Props = {
   onRename?: (from: string, name: string, color: TagColor) => Promise<boolean>
   onClose: () => void
   embedded?: boolean
+  visible?: boolean
 }
 
-export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate, onRename, onClose, embedded = false }: Props) {
+export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate, onRename, onClose, embedded = false, visible = true }: Props) {
   const [draft, setDraft] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [draftColor, setDraftColor] = useState<TagColor | undefined>()
@@ -157,7 +158,7 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
 
   if (embedded) return content
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       {content}
     </Modal>
   )

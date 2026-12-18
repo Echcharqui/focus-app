@@ -1,6 +1,6 @@
 import { requireOptionalNativeModule } from 'expo'
 import { Platform } from 'react-native'
-import type { ActiveSession } from './sessions'
+import type { ActiveSession } from '../model/sessions'
 
 export type GuardApp = { id: string; label: string }
 
@@ -30,4 +30,8 @@ export async function syncDeepFocus(active: ActiveSession | null): Promise<void>
   } else {
     await focusGuard.setBlockedSession(null, null, [])
   }
+}
+
+export function reportGuardError(error: unknown) {
+  console.warn('Could not update Deep Focus.', error)
 }

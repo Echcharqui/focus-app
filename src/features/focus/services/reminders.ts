@@ -1,4 +1,4 @@
-import type { ActiveSession, SessionState } from './sessions'
+import type { ActiveSession, SessionState } from '../model/sessions'
 
 export function reminderId(session: ActiveSession): string {
   return `focus-end-${session.startedAt}-${session.deadline}`

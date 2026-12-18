@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AppState, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
-import { focusGuard } from './deepFocus'
-import type { GuardAccess, GuardApp, GuardSetting } from './deepFocus'
-import type { DeepFocusSettings as Settings } from './sessions'
+import { focusGuard } from '../services/deepFocus'
+import type { GuardAccess, GuardApp, GuardSetting } from '../services/deepFocus'
+import type { DeepFocusSettings as Settings } from '../model/sessions'
 
 type Props = {
+  visible: boolean
   settings: Settings
   busy: boolean
   onChange: (settings: Settings) => void
   onClose: () => void
 }
 
-export function DeepFocusSettings({ settings, busy, onChange, onClose }: Props) {
+export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }: Props) {
   const [access, setAccess] = useState<GuardAccess | null>(null)
   const ready = access?.usage && access.overlay
   const [apps, setApps] = useState<GuardApp[]>([])
@@ -59,7 +60,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose }: Props) 
   }
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityViewIsModal>
           <View style={styles.row}>

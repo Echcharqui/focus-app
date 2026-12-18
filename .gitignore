@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Generated output for the local Android module
+/modules/focus-guard/android/.gradle/
+/modules/focus-guard/android/build/

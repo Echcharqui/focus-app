@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications'
+import { AndroidImportance } from 'expo-notifications'
 import { Platform } from 'react-native'
-import type { ActiveSession, SessionState } from './sessions'
+import type { ActiveSession, SessionState } from '../model/sessions'
 
 const reminderType = 'focus-session-end'
 const channelId = 'focus-session-reminders'
@@ -53,7 +54,7 @@ async function prepareAndroidChannel(): Promise<string | undefined> {
   try {
     const channel = await Notifications.setNotificationChannelAsync(channelId, {
       name: 'Focus session reminders',
-      importance: Notifications.AndroidImportance.HIGH,
+      importance: AndroidImportance.HIGH,
     })
     return channel?.id
   } catch {
