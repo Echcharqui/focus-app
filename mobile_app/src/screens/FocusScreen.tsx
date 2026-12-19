@@ -1,26 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Alert, AppState, Image, Keyboard, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Alert, AppState, Keyboard, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { Action } from '@/components/Action'
 import { screenStyles } from '@/components/screenStyles'
 import { focusGuard, reportGuardError } from '@/features/focus/services/deepFocus'
 import { DeepFocusSettings } from '@/features/focus/components/DeepFocusSettings'
-import { plantArt } from '@/features/focus/plantArt'
+import { FocusSessionClock } from '@/features/focus/components/FocusSessionClock'
+import { FocusSessionResult } from '@/features/focus/components/FocusSessionResult'
+import { TimerDurationInput } from '@/features/focus/components/TimerDurationInput'
 import { SessionNoteEditor } from '@/features/focus/components/SessionNoteEditor'
-import { formatTime } from '@/features/focus/model/sessions'
+import { parseTimerMinutes } from '@/features/focus/model/timerDuration'
 import type { ActiveSession, DeepFocusSettings as DeepFocusConfig, Session, SessionMode } from '@/features/focus/model/sessions'
 import { TagPicker } from '@/features/focus/components/TagPicker'
 import type { TagColor, TagColorSetting } from '@/features/focus/model/tagColors'
-
-const durations = [1, 15, 25, 45]
-const maxTimerMinutes = 120
-
-function parseTimerMinutes(input: string): number | undefined {
-  const value = input.trim()
-  if (!/^\d+$/.test(value)) return undefined
-
-  const minutes = Number(value)
-  return minutes >= 1 && minutes <= maxTimerMinutes ? minutes : undefined
-}
 
 type FocusScreenProps = {
   isFocused: boolean
@@ -139,53 +130,22 @@ export function FocusScreen({
     }
   }
 
-  const progress = active
-    ? Math.min(1, Math.max(0, (now - active.startedAt) / (active.deadline - active.startedAt)))
-    : 0
   const stopwatch = active ? active.mode === 'stopwatch' : mode === 'stopwatch'
-  const elapsed = active ? Math.max(0, Math.min(now, active.deadline) - active.startedAt) : 0
-  const clock = stopwatch
-    ? formatTime(Math.floor(elapsed / 1000) * 1000)
-    : active
-      ? formatTime(active.deadline - now)
-      : minutes === undefined ? '—:—' : formatTime(minutes * 60_000)
 
   return (
     <>
       {result ? (
-        <>
-          <View style={styles.resultCard}>
-            <Image source={plantArt[result.outcome]} style={styles.resultPlant} resizeMode="contain" accessible={false} />
-            <Text accessibilityRole="header" style={screenStyles.heading}>
-              {result.outcome === 'completed' ? 'Session complete' : 'Session ended early'}
-            </Text>
-            <Text style={screenStyles.muted}>
-              {formatTime(result.endedAt - result.startedAt)} focused
-            </Text>
-          </View>
-          <Action
-            title={result.tag ? `Tag: ${result.tag}` : 'Choose tag'}
-            onPress={() => setEditingSession(result)}
-            disabled={busy}
-            secondary
-          />
-          {result.outcome === 'completed' && (
-            <>
-              {result.note && <Text numberOfLines={3} style={screenStyles.muted}>{result.note}</Text>}
-              <Action
-                title={result.note ? 'Edit note' : 'Add note'}
-                onPress={() => setEditingNote(result)}
-                disabled={busy}
-                secondary
-              />
-            </>
-          )}
-          <Action title="New session" onPress={clearResult} />
-          <Action title="View history" secondary onPress={() => {
+        <FocusSessionResult
+          session={result}
+          busy={busy}
+          onEditTag={() => setEditingSession(result)}
+          onEditNote={() => setEditingNote(result)}
+          onNewSession={clearResult}
+          onViewHistory={() => {
             clearResult()
             onViewHistory()
-          }} />
-        </>
+          }}
+        />
       ) : (
         <>
           <Text accessibilityRole="header" style={screenStyles.heading}>
@@ -208,17 +168,7 @@ export function FocusScreen({
               ))}
             </View>
           )}
-          <View style={styles.clock}>
-            {active && (
-              <Image source={plantArt.growing} style={styles.timerPlant} resizeMode="contain" accessible={false} />
-            )}
-            <Text style={[styles.countdown, active && screenStyles.accent]}>{clock}</Text>
-            {active && !stopwatch && (
-              <View style={styles.track}>
-                <View style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]} />
-              </View>
-            )}
-          </View>
+          <FocusSessionClock active={active} stopwatch={stopwatch} minutes={minutes} now={now} />
           {active ? (
             error && now >= active.deadline ? (
               <Action title="Retry saving" onPress={() => void retryCompletion()} disabled={busy} />
@@ -238,36 +188,7 @@ export function FocusScreen({
               {stopwatch ? (
                 <Text style={screenStyles.muted}>Focus for at least 10 minutes to grow your plant. The stopwatch stops at 120 minutes.</Text>
               ) : (
-                <View style={styles.durationSettings}>
-                  <View style={styles.durationField}>
-                    <Text style={screenStyles.label}>Minutes</Text>
-                    <TextInput
-                      accessibilityLabel="Timer duration in minutes"
-                      keyboardType="number-pad"
-                      value={durationInput}
-                      onChangeText={setDurationInput}
-                      returnKeyType="done"
-                      selectTextOnFocus
-                      style={styles.durationInput}
-                    />
-                  </View>
-                  <Text style={minutes === undefined ? screenStyles.error : screenStyles.muted}>
-                    {minutes === undefined ? 'Enter a whole number from 1 to 120.' : '1 to 120 minutes'}
-                  </Text>
-                  <View style={styles.durations}>
-                    {durations.map((duration) => (
-                      <Pressable
-                        key={duration}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: minutes === duration }}
-                        style={[styles.duration, minutes === duration && styles.selectedTab]}
-                        onPress={() => setDurationInput(String(duration))}
-                      >
-                        <Text style={[screenStyles.label, minutes === duration && screenStyles.accent]}>{duration} min</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
+                <TimerDurationInput value={durationInput} minutes={minutes} onChange={setDurationInput} />
               )}
               <Action
                 title={selectedTag ? `Tag: ${selectedTag}` : 'Choose tag'}
@@ -364,26 +285,5 @@ export function FocusScreen({
 const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 3, borderRadius: 10 },
   selectedTab: { backgroundColor: '#203528' },
-  clock: {
-    alignItems: 'center', borderRadius: 24, paddingVertical: 24, paddingHorizontal: 24,
-    backgroundColor: '#151F19', borderWidth: 1, borderColor: '#2D4233', gap: 14,
-  },
-  timerPlant: { width: '68%', maxWidth: 170, height: 170 },
-  resultPlant: { width: '85%', maxWidth: 235, height: 235 },
-  resultCard: {
-    alignItems: 'center', padding: 24, gap: 8, borderRadius: 24, backgroundColor: '#151F19',
-    borderWidth: 1, borderColor: '#2D4233',
-  },
-  countdown: { color: '#F4F8F4', fontSize: 58, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  track: { width: '100%', height: 8, borderRadius: 4, backgroundColor: '#304436', overflow: 'hidden' },
-  fill: { height: 8, backgroundColor: '#91EDA7' },
   modes: { flexDirection: 'row', gap: 8 },
-  durationSettings: { gap: 10 },
-  durationField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  durationInput: {
-    width: 100, minHeight: 44, textAlign: 'center', color: '#F4F8F4', fontSize: 17,
-    backgroundColor: '#151F19', borderWidth: 1, borderColor: '#42634C', borderRadius: 10,
-  },
-  durations: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  duration: { paddingHorizontal: 12, paddingVertical: 12, borderRadius: 10, backgroundColor: '#151F19' },
 })

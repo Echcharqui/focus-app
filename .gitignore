@@ -37,13 +37,15 @@ yarn-error.*
 *.tsbuildinfo
 
 # generated native folders
-/ios
-/android
+/mobile_app/ios/
+/mobile_app/android/
 
 # Generated output for the local Android module
-/modules/focus-guard/android/.gradle/
-/modules/focus-guard/android/build/
+/mobile_app/modules/focus-guard/android/.gradle/
+/mobile_app/modules/focus-guard/android/build/
 
 # Local notes and collaboration instructions
 /AGENTS.md
 /docs/
+/mobile_app/AGENTS.md
+/mobile_app/docs/
