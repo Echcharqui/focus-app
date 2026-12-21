@@ -6,7 +6,7 @@ Edit the [Focus App Design System file in Penpot](https://design.penpot.app/?scr
 
 Save dated native `.penpot` exports in `penpot/` after design review. If the file uses shared libraries, include or embed the library assets when exporting. To restore a backup, use **Import files** in a Penpot project and select the `.penpot` file. [Penpot export and import guide](https://help.penpot.app/user-guide/export-import/export-import-files/)
 
-The [December 20, 2026 review backup](penpot/focus-app-design-system-2026-12-20-review.penpot) contains 73 boards, 13 reusable components, and the active Foundations token set. Earlier backups preserve the [original timer prototype](penpot/focus-app-design-system-2026-12-19.penpot) and the [38-board draft](penpot/focus-app-design-system-2026-12-20.penpot).
+The [December 21, 2026 handoff backup](penpot/focus-app-design-system-2026-12-21-handoff.penpot) contains 81 boards, 13 reusable components, and the active Foundations token set. The [December 20 review backup](penpot/focus-app-design-system-2026-12-20-review.penpot) preserves the 73-board review milestone. Earlier backups preserve the [original timer prototype](penpot/focus-app-design-system-2026-12-19.penpot) and the [38-board draft](penpot/focus-app-design-system-2026-12-20.penpot).
 
 ## Design tokens
 

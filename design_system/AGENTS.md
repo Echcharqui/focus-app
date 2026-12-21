@@ -45,11 +45,12 @@ Work in the [Focus App Design System](https://design.penpot.app/?screen=workspac
 - The Android Settings handoff drafts cover Usage Access, display over other apps, and the optional battery setting. The switches in the prototype combine granting access and returning to Focus App. Android Back without changes returns to the app, which checks permissions when it becomes active.
 - Back closes the open drawer before navigating through drawer history. In Garden, Back closes an idle editor to plant details first, then returns to the journal. A saving note keeps the editor open. Confirm these paths on a phone with Android gestures.
 - **Components · Controls** and **Components · Content and feedback** contain 13 reusable components. The live file has an active Foundations set with 30 tokens. The review backup and standalone JSON both include the set. Use 48 dp as the app touch target. The large-text drafts demonstrate wrapping in Focus and Garden, and the compact drawer and Statistics controls need Android checks.
+- The design handoff contains 81 boards. The prototype models both permission orders, keeps the current app-list state when clearing search, and shows the correct duration in the stopwatch result note editors. The Android implementation checks remain in the coverage checklist.
 
 ## Work in reviewable steps
 
 - Keep Penpot text and controls editable. Promote repeated controls and values to components and tokens once their design is agreed.
 - Check [design coverage](coverage.md) when starting a screen and update it when the draft is in Penpot. Use the same checklist for dialogs, empty states, and failure cases.
-- Use the existing plant artwork through design review and Android implementation. When the redesign works on Android, try 2.5D on one plant before producing the set. Finish the artwork before AdMob integration and publishing.
+- Use the existing plant artwork through design review and Android implementation. The 2.5D artwork is on standby until the redesign works on Android. Test one plant before producing the set, with the artwork scheduled before AdMob integration and publishing.
 - Use transparent renders for the app if the plant artwork needs a three-dimensional look. Blender is a candidate for reusable models. A render test on this machine is still open.
 - Update this file when a decision is approved. Record the decision, its scope, and any open question. Export a dated native Penpot backup after a review milestone and keep it under `penpot/`.
