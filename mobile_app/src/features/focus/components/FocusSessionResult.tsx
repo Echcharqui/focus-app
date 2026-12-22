@@ -1,9 +1,10 @@
 import { Image, StyleSheet, Text, View } from 'react-native'
-import { Action } from '@/components/Action'
-import { screenStyles } from '@/components/screenStyles'
+import { Action, FocusActionRow } from '@/components/Action'
+import { focusTheme as theme } from '@/components/focusTheme'
 import { formatTime } from '../model/sessions'
 import type { Session } from '../model/sessions'
 import { plantArt } from '../plantArt'
+import { FocusOption } from './FocusOption'
 
 type FocusSessionResultProps = {
   session: Session
@@ -12,41 +13,82 @@ type FocusSessionResultProps = {
   onEditNote: () => void
   onNewSession: () => void
   onViewHistory: () => void
+  onViewGarden: () => void
 }
 
 export function FocusSessionResult({
-  session, busy, onEditTag, onEditNote, onNewSession, onViewHistory,
+  session, busy, onEditTag, onEditNote, onNewSession, onViewHistory, onViewGarden,
 }: FocusSessionResultProps) {
   const completed = session.outcome === 'completed'
+  const elapsed = session.endedAt - session.startedAt
+  const stopwatch = session.mode === 'stopwatch'
+  const reachedLimit = stopwatch && completed && session.endedAt >= session.deadline
+  const duration = stopwatch
+    ? formatStopwatchDuration(elapsed)
+    : elapsed > 0 && elapsed % 60_000 === 0 ? `${elapsed / 60_000} min` : formatTime(elapsed)
 
   return (
     <>
       <View style={styles.card}>
-        <Image source={plantArt[session.outcome]} style={styles.plant} resizeMode="contain" accessible={false} />
-        <Text accessibilityRole="header" style={screenStyles.heading}>
+        <Text accessibilityRole="header" style={styles.title}>
           {completed ? 'Session complete' : 'Session ended early'}
         </Text>
-        <Text style={screenStyles.muted}>
-          {formatTime(session.endedAt - session.startedAt)} focused
+        <Text style={styles.detail}>{duration} focused</Text>
+        {reachedLimit && <Text style={styles.limit}>Limit reached</Text>}
+        <View style={styles.art} accessible={false}>
+          <View style={styles.light} />
+          <Image source={plantArt[session.outcome]} style={styles.plant} resizeMode="contain" accessible={false} />
+        </View>
+        <Text style={styles.caption}>
+          {completed ? 'Plant added to your garden.' : 'Your focus time is saved in History.'}
         </Text>
       </View>
-      <Action title={session.tag ? `Tag: ${session.tag}` : 'Choose tag'} onPress={onEditTag} disabled={busy} secondary />
-      {completed && (
-        <>
-          {session.note && <Text numberOfLines={3} style={screenStyles.muted}>{session.note}</Text>}
-          <Action title={session.note ? 'Edit note' : 'Add note'} onPress={onEditNote} disabled={busy} secondary />
-        </>
-      )}
-      <Action title="New session" onPress={onNewSession} />
-      <Action title="View history" onPress={onViewHistory} secondary />
+      <View style={styles.options}>
+        <FocusOption label="Tag" value={session.tag ?? 'Choose'} onPress={onEditTag} disabled={busy} />
+        {completed && (
+          <>
+            <View style={styles.separator} />
+            <FocusOption label="Session note" value={session.note ? 'Edit note' : 'Add note'} detail={session.note} onPress={onEditNote} disabled={busy} />
+          </>
+        )}
+      </View>
+      {completed && <Action title="View garden" onPress={onViewGarden} appearance="focus" />}
+      <FocusActionRow actions={[
+        { title: 'View history', onPress: onViewHistory, secondary: true },
+        { title: 'New session', onPress: onNewSession, secondary: completed },
+      ]} />
     </>
   )
 }
 
+function formatStopwatchDuration(elapsed: number) {
+  const seconds = Math.max(0, Math.floor(elapsed / 1000))
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  const remaining = seconds % 60
+
+  return [
+    hours > 0 && `${hours} ${hours === 1 ? 'hour' : 'hours'}`,
+    minutes > 0 && `${minutes} min`,
+    remaining > 0 && `${remaining} sec`,
+  ].filter(Boolean).join(' ') || '0 sec'
+}
+
 const styles = StyleSheet.create({
   card: {
-    alignItems: 'center', padding: 24, gap: 8, borderRadius: 24, backgroundColor: '#151F19',
-    borderWidth: 1, borderColor: '#2D4233',
+    alignItems: 'center', padding: theme.space.page, gap: theme.space.small,
+    borderRadius: theme.radius.dialog, backgroundColor: theme.color.apricot,
   },
-  plant: { width: '85%', maxWidth: 235, height: 235 },
+  title: { color: theme.color.primary, fontSize: 32, fontFamily: theme.displayFont, textAlign: 'center' },
+  detail: { color: theme.color.muted, fontSize: 16, textAlign: 'center' },
+  limit: {
+    color: theme.color.primary, backgroundColor: theme.color.surface, paddingVertical: 4,
+    paddingHorizontal: theme.space.small, borderRadius: theme.radius.control, fontSize: 13, fontWeight: '700',
+  },
+  caption: { color: theme.color.primary, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  art: { width: '90%', maxWidth: 240, height: 182, alignItems: 'center', justifyContent: 'center' },
+  light: { position: 'absolute', width: 158, height: 158, borderRadius: 79, backgroundColor: theme.color.light },
+  plant: { width: '82%', height: '100%' },
+  options: { borderWidth: 1, borderColor: theme.color.border, borderRadius: theme.radius.card, overflow: 'hidden' },
+  separator: { height: StyleSheet.hairlineWidth, marginHorizontal: theme.space.large, backgroundColor: theme.color.border },
 })

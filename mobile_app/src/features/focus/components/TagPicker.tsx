@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import {
-  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Modal, Pressable, StyleSheet, Text, TextInput, View,
 } from 'react-native'
+import { KeyboardForm } from '@/components/KeyboardForm'
 import { findTag } from '../model/sessions'
 import { defaultTagColor, getTagColor, tagPalette } from '../model/tagColors'
 import type { TagColor, TagColorSetting } from '../model/tagColors'
@@ -59,10 +60,16 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
   }
 
   const content = (
-    <KeyboardAvoidingView
-      style={styles.backdrop}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardForm style={styles.backdrop} contentStyle={styles.content} footerStyle={styles.footer} footer={(onCreate || editing !== null) && (
+      <Pressable
+        accessibilityRole="button"
+        disabled={disabled}
+        onPress={() => void saveTag()}
+        style={[styles.create, disabled && styles.disabled]}
+      >
+        <Text style={styles.createText}>{busy ? 'Saving tag…' : editing === null ? 'Create tag' : 'Save changes'}</Text>
+      </Pressable>
+    )}>
       <View style={styles.card} accessibilityViewIsModal>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.heading}>Session tag</Text>
@@ -70,7 +77,7 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
             <Text style={styles.link}>Close</Text>
           </Pressable>
         </View>
-        <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
+        <View>
           {[undefined, ...tags].map((tag) => (
             <View key={tag === undefined ? 'untagged' : `tag:${tag}`} style={styles.row}>
               <Pressable
@@ -96,7 +103,7 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
               )}
             </View>
           ))}
-        </ScrollView>
+        </View>
         {editing !== null && (
           <View style={styles.header}>
             <Text style={[styles.label, styles.editLabel]}>Edit {editing}</Text>
@@ -141,19 +148,11 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
                 </Pressable>
               ))}
             </View>
-            <Pressable
-              accessibilityRole="button"
-              disabled={disabled}
-              onPress={() => void saveTag()}
-              style={[styles.create, disabled && styles.disabled]}
-            >
-              <Text style={styles.createText}>{editing === null ? 'Create tag' : 'Save changes'}</Text>
-            </Pressable>
           </>
         )}
         {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardForm>
   )
 
   if (embedded) return content
@@ -165,15 +164,16 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#000A' },
+  backdrop: { backgroundColor: '#000A' },
+  content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
+  footer: { padding: 12, backgroundColor: '#151F19' },
   card: {
-    width: '100%', maxWidth: 400, maxHeight: '85%', alignSelf: 'center', gap: 12,
+    width: '100%', maxWidth: 400, alignSelf: 'center', gap: 12,
     padding: 20, borderRadius: 24, backgroundColor: '#151F19', borderWidth: 1, borderColor: '#2D4233',
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   heading: { color: '#F4F8F4', fontSize: 22, fontWeight: '700', flexShrink: 1 },
   link: { color: '#91EDA7', fontSize: 16 },
-  list: { maxHeight: 220, flexGrow: 0, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   rename: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
   option: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, minHeight: 44 },

@@ -35,7 +35,7 @@ Scan the terminal QR code with your Android phone or press `a` in Expo CLI to op
 - With the [Android SDK and a JDK](https://docs.expo.dev/guides/local-app-development/) installed, run `npx expo run:android --device` to build and install locally.
 - With access to the configured Expo project, run `npx eas-cli@latest build --platform android --profile development`, then install the APK from the build page.
 
-Rebuild the APK after changing native dependencies, Android configuration, or the Kotlin module. TypeScript changes load through Metro.
+Rebuild the APK after changing native dependencies, Android configuration, or the Kotlin module. This includes the addition of Keyboard Controller for the app’s text and numeric forms. TypeScript changes load through Metro.
 
 ## Android Deep Focus
 

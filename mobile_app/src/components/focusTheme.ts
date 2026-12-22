@@ -1,0 +1,21 @@
+export const focusTheme = {
+  color: {
+    background: '#FAF5EC',
+    surface: '#FFFBF6',
+    text: '#302522',
+    muted: '#62524B',
+    primary: '#573748',
+    selected: '#F0E5EC',
+    border: '#E7D9CC',
+    apricot: '#F0D4BC',
+    light: '#F9E7CA',
+    ground: '#DFC4A9',
+    success: '#587251',
+    successSurface: '#E9ECE0',
+    error: '#843B31',
+  },
+  space: { small: 8, medium: 12, large: 16, page: 24 },
+  radius: { control: 13, card: 20, dialog: 24 },
+  target: 48,
+  displayFont: 'serif',
+} as const

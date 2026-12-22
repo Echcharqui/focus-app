@@ -5,7 +5,7 @@ export type DeepFocusSettings = { enabled: boolean; blockedApps: string[] }
 export type SessionMode = 'timer' | 'stopwatch'
 
 export const stopwatchMinimumMs = 10 * 60_000
-const stopwatchLimitMs = 120 * 60_000
+export const stopwatchLimitMs = 120 * 60_000
 
 export type ActiveSession = {
   startedAt: number

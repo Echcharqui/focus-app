@@ -7,4 +7,16 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*'],
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/KeyboardForm.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [
+          { name: 'react-native', importNames: ['KeyboardAvoidingView'], message: 'Use the shared KeyboardForm.' },
+          { name: 'react-native-keyboard-controller', message: 'Use the shared KeyboardForm.' },
+        ],
+      }],
+    },
+  },
 ]);

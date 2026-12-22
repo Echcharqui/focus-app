@@ -1,5 +1,6 @@
+import { KeyboardForm } from '@/components/KeyboardForm'
 import { useCallback, useEffect, useState } from 'react'
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { AppState, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { focusGuard } from '../services/deepFocus'
 import type { GuardAccess, GuardApp, GuardSetting } from '../services/deepFocus'
 import type { DeepFocusSettings as Settings } from '../model/sessions'
@@ -61,7 +62,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardForm style={styles.backdrop} contentStyle={styles.content}>
         <View style={styles.card} accessibilityViewIsModal>
           <View style={styles.row}>
             <Text accessibilityRole="header" style={styles.title}>Deep Focus</Text>
@@ -120,7 +121,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
                 onChangeText={setSearch}
                 style={styles.search}
               />
-              <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
+              <View>
                 {!!query && visibleApps.length === 0 && <Text style={styles.muted}>No matching apps.</Text>}
                 {visibleApps.map((app) => {
                   const isBlocked = blocked.has(app.id)
@@ -139,19 +140,20 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
                     </Pressable>
                   )
                 })}
-              </ScrollView>
+              </View>
             </>
           )}
         </View>
-      </View>
+      </KeyboardForm>
     </Modal>
   )
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#000A' },
+  backdrop: { backgroundColor: '#000A' },
+  content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   card: {
-    width: '100%', maxWidth: 420, maxHeight: '85%', alignSelf: 'center', gap: 12,
+    width: '100%', maxWidth: 420, alignSelf: 'center', gap: 12,
     padding: 20, borderRadius: 24, backgroundColor: '#151F19', borderWidth: 1, borderColor: '#2D4233',
   },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, gap: 12 },
@@ -165,7 +167,6 @@ const styles = StyleSheet.create({
     minHeight: 44, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1,
     borderColor: '#2D4233', color: '#F4F8F4',
   },
-  list: { maxHeight: 240, flexGrow: 0, flexShrink: 1 },
   button: { padding: 14, borderRadius: 12, backgroundColor: '#91EDA7' },
   buttonText: { color: '#0B100D', textAlign: 'center', fontSize: 16, fontWeight: '700' },
 })
