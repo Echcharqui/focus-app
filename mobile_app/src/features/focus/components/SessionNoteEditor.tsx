@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import {
-  KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
-} from 'react-native'
+import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { FocusActionRow } from '@/components/Action'
+import { focusTheme as theme } from '@/components/focusTheme'
+import { KeyboardForm } from '@/components/KeyboardForm'
 
 type Props = {
   note?: string
@@ -20,59 +21,46 @@ export function SessionNoteEditor({ note, busy, onSave, onClose }: Props) {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.backdrop}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardForm style={styles.backdrop} contentStyle={styles.content} footerStyle={styles.footer} footer={(
+      <FocusActionRow actions={[
+        { title: 'Cancel', onPress: onClose, disabled: busy, secondary: true },
+        { title: busy ? 'Saving note…' : saveFailed ? 'Try again' : 'Save note', onPress: () => void save(), disabled: busy },
+      ]} />
+    )}>
       <View style={styles.card} accessibilityViewIsModal>
         <Text accessibilityRole="header" style={styles.heading}>Session note</Text>
+        <Text style={styles.prompt}>What did you focus on?</Text>
         <TextInput
           accessibilityLabel="Session note"
           multiline
           editable={!busy}
           value={draft}
           onChangeText={setDraft}
-          placeholder="What did you focus on?"
-          placeholderTextColor="#BBC9BF"
+          placeholder="Add a note…"
+          placeholderTextColor={theme.color.muted}
           style={styles.input}
         />
         {saveFailed && (
-          <Text accessibilityRole="alert" style={styles.error}>Could not save your note. Try again.</Text>
+          <Text accessibilityRole="alert" style={styles.error}>Could not save your note. Your draft is still here.</Text>
         )}
-        <View style={styles.buttons}>
-          <Pressable accessibilityRole="button" onPress={onClose} disabled={busy} style={styles.cancel}>
-            <Text style={styles.cancelText}>Cancel</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void save()}
-            disabled={busy}
-            style={[styles.save, busy && styles.disabled]}
-          >
-            <Text style={styles.saveText}>Save note</Text>
-          </Pressable>
-        </View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardForm>
   )
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#000A' },
+  backdrop: { flex: 1, backgroundColor: '#30252266' },
+  content: { flexGrow: 1, justifyContent: 'center', padding: theme.space.page },
   card: {
-    width: '100%', maxWidth: 400, alignSelf: 'center', gap: 12, padding: 20,
-    borderRadius: 24, backgroundColor: '#151F19', borderWidth: 1, borderColor: '#2D4233',
+    width: '100%', maxWidth: 400, alignSelf: 'center', gap: theme.space.medium, padding: theme.space.large,
+    borderRadius: theme.radius.dialog, backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.border,
   },
-  heading: { color: '#F4F8F4', fontSize: 22, fontWeight: '700' },
+  heading: { color: theme.color.text, fontSize: 31, fontFamily: theme.displayFont },
+  prompt: { color: theme.color.muted, fontSize: 15 },
   input: {
-    height: 108, textAlignVertical: 'top', padding: 12, borderRadius: 10,
-    borderWidth: 1, borderColor: '#42634C', color: '#F4F8F4', fontSize: 16,
+    minHeight: 112, textAlignVertical: 'top', padding: theme.space.medium, borderRadius: theme.radius.control,
+    borderWidth: 1, borderColor: theme.color.border, color: theme.color.text, backgroundColor: theme.color.background, fontSize: 16,
   },
-  buttons: { flexDirection: 'row', gap: 8 },
-  cancel: { flex: 1, alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: '#26332A' },
-  cancelText: { color: '#F4F8F4', fontSize: 16, fontWeight: '600' },
-  save: { flex: 1, alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: '#91EDA7' },
-  saveText: { color: '#0B100D', fontSize: 16, fontWeight: '700' },
-  disabled: { opacity: 0.55 },
-  error: { color: '#FFB3AE', fontSize: 15 },
+  footer: { backgroundColor: theme.color.surface, padding: theme.space.medium },
+  error: { color: theme.color.error, fontSize: 15 },
 })

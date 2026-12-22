@@ -7,7 +7,7 @@ import {
 import { readSessions, saveSessions } from './services/storage'
 import {
   findTag, isSameSession, renameSessionTag, resolveSession, setActiveSessionTag, setSessionNote, setSessionTag,
-  startSession, stopwatchMinimumMs,
+  startSession,
 } from './model/sessions'
 import type { DeepFocusSettings, Session, SessionMode, SessionState } from './model/sessions'
 import type { TagColor } from './model/tagColors'
@@ -178,22 +178,8 @@ export function useSessions(onShowFocus: () => void) {
   function stopFocus() {
     if (!active) return
 
-    const stop = () => void change((previous) =>
+    void change((previous) =>
       previous.active === active ? resolveSession(previous, Date.now(), true) : previous,
-    )
-    const stopwatch = active.mode === 'stopwatch'
-    if (stopwatch && Date.now() - active.startedAt >= stopwatchMinimumMs) {
-      stop()
-      return
-    }
-
-    Alert.alert(
-      'End this session?',
-      stopwatch ? 'Stopping before 10 minutes leaves a withered plant.' : 'Your session will be marked as given up.',
-      [
-        { text: 'Keep focusing', style: 'cancel' },
-        { text: stopwatch ? 'Stop focus' : 'Give up', style: 'destructive', onPress: stop },
-      ],
     )
   }
 

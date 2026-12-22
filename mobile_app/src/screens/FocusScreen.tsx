@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Alert, AppState, Keyboard, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
-import { Action } from '@/components/Action'
-import { screenStyles } from '@/components/screenStyles'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { Action, FocusActionRow } from '@/components/Action'
+import { focusTheme as theme } from '@/components/focusTheme'
+import { FocusOption } from '@/features/focus/components/FocusOption'
 import { focusGuard, reportGuardError } from '@/features/focus/services/deepFocus'
 import { DeepFocusSettings } from '@/features/focus/components/DeepFocusSettings'
 import { FocusSessionClock } from '@/features/focus/components/FocusSessionClock'
@@ -9,6 +11,7 @@ import { FocusSessionResult } from '@/features/focus/components/FocusSessionResu
 import { TimerDurationInput } from '@/features/focus/components/TimerDurationInput'
 import { SessionNoteEditor } from '@/features/focus/components/SessionNoteEditor'
 import { parseTimerMinutes } from '@/features/focus/model/timerDuration'
+import { stopwatchLimitMs, stopwatchMinimumMs } from '@/features/focus/model/sessions'
 import type { ActiveSession, DeepFocusSettings as DeepFocusConfig, Session, SessionMode } from '@/features/focus/model/sessions'
 import { TagPicker } from '@/features/focus/components/TagPicker'
 import type { TagColor, TagColorSetting } from '@/features/focus/model/tagColors'
@@ -24,6 +27,7 @@ type FocusScreenProps = {
   busy: boolean
   clearResult: () => void
   onViewHistory: () => void
+  onViewGarden: () => void
   retryCompletion: () => Promise<boolean>
   beginFocus: (minutes: number, tag: string | undefined, mode: SessionMode, useDeepFocus: boolean) => Promise<boolean>
   stopFocus: () => void
@@ -36,7 +40,7 @@ type FocusScreenProps = {
 }
 
 export function FocusScreen({
-  isFocused, active, result, tags, tagColors, deepFocus, error, busy, clearResult, onViewHistory,
+  isFocused, active, result, tags, tagColors, deepFocus, error, busy, clearResult, onViewHistory, onViewGarden,
   retryCompletion, beginFocus, stopFocus, createTag, renameTag, saveActiveTag, saveSessionNote, saveSessionTag, saveDeepFocus,
 }: FocusScreenProps) {
   const [durationInput, setDurationInput] = useState('25')
@@ -50,6 +54,7 @@ export function FocusScreen({
   const [guardPermission, setGuardPermission] = useState(false)
   const [editingActiveStartedAt, setEditingActiveStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(Date.now)
+  const [endingSession, setEndingSession] = useState<number | null>(null)
 
   useEffect(() => {
     if (!isFocused || !active) return
@@ -103,11 +108,11 @@ export function FocusScreen({
     return true
   }
 
-  async function startFocus() {
-    if (mode === 'timer' && minutes === undefined) return
+  async function startFocus(duration = minutes) {
+    if (mode === 'timer' && duration === undefined) return
     Keyboard.dismiss()
     const start = (useDeepFocus: boolean) => {
-      void beginFocus(minutes ?? 0, selectedTag, mode, useDeepFocus)
+      void beginFocus(duration ?? 0, selectedTag, mode, useDeepFocus)
     }
     const settings = deepFocus
     if (focusGuard && settings?.enabled && settings.blockedApps.length > 0) {
@@ -131,6 +136,18 @@ export function FocusScreen({
   }
 
   const stopwatch = active ? active.mode === 'stopwatch' : mode === 'stopwatch'
+  const stopwatchLimit = stopwatchLimitMs / 60_000
+  const pastPlantGoal = active && now - active.startedAt >= stopwatchMinimumMs
+
+  function requestStop() {
+    if (!active) return
+    if (stopwatch && Date.now() - active.startedAt >= stopwatchMinimumMs) {
+      stopFocus()
+    } else {
+      setEndingSession(active.startedAt)
+    }
+  }
+
 
   return (
     <>
@@ -145,12 +162,13 @@ export function FocusScreen({
             clearResult()
             onViewHistory()
           }}
+          onViewGarden={() => {
+            clearResult()
+            onViewGarden()
+          }}
         />
       ) : (
         <>
-          <Text accessibilityRole="header" style={screenStyles.heading}>
-            {active ? (stopwatch ? 'Focus stopwatch' : 'Focus session') : 'Set a focus session'}
-          </Text>
           {!active && (
             <View style={styles.modes}>
               {(['timer', 'stopwatch'] as const).map((option) => (
@@ -161,7 +179,7 @@ export function FocusScreen({
                   style={[styles.tab, mode === option && styles.selectedTab]}
                   onPress={() => setMode(option)}
                 >
-                  <Text style={[screenStyles.label, mode === option && screenStyles.accent]}>
+                  <Text style={[styles.tabLabel, mode === option && styles.selectedTabLabel]}>
                     {option === 'timer' ? 'Timer' : 'Stopwatch'}
                   </Text>
                 </Pressable>
@@ -171,31 +189,53 @@ export function FocusScreen({
           <FocusSessionClock active={active} stopwatch={stopwatch} minutes={minutes} now={now} />
           {active ? (
             error && now >= active.deadline ? (
-              <Action title="Retry saving" onPress={() => void retryCompletion()} disabled={busy} />
+              <Action title="Retry saving" onPress={() => void retryCompletion()} disabled={busy} appearance="focus" />
             ) : (
               <>
-                <Action
-                  title={active.tag ? `Tag: ${active.tag}` : 'Choose tag'}
-                  onPress={() => setEditingActiveStartedAt(active.startedAt)}
-                  disabled={busy}
-                  secondary
-                />
-                <Action title={stopwatch ? 'Stop focus' : 'Give up'} onPress={stopFocus} disabled={busy} secondary />
+                <View style={styles.options}>
+                  <FocusOption label="Tag" value={active.tag ?? 'Choose'} onPress={() => setEditingActiveStartedAt(active.startedAt)} disabled={busy} />
+                </View>
+                <Text style={styles.hint}>
+                  {stopwatch
+                    ? pastPlantGoal ? `Stops automatically at ${stopwatchLimit} min.` : 'Stopping now leaves a withered plant.'
+                    : 'Ending early won’t add a plant to your garden.'}
+                </Text>
+                <Action title={stopwatch ? 'Stop focus' : 'End session'} onPress={requestStop} disabled={busy} secondary appearance="focus" />
               </>
             )
           ) : (
             <>
               {stopwatch ? (
-                <Text style={screenStyles.muted}>Focus for at least 10 minutes to grow your plant. The stopwatch stops at 120 minutes.</Text>
+                <View style={styles.stopwatchGuidance}>
+                  <Text style={styles.guidanceTitle}>Stop when you’re ready.</Text>
+                  <Text style={styles.hint}>The stopwatch stops after {stopwatchLimit} min.</Text>
+                </View>
               ) : (
-                <TimerDurationInput value={durationInput} minutes={minutes} onChange={setDurationInput} />
+                <TimerDurationInput
+                  value={durationInput}
+                  minutes={minutes}
+                  busy={busy}
+                  onChange={setDurationInput}
+                  onStartCustom={(value, duration) => {
+                    setDurationInput(value)
+                    void startFocus(duration)
+                  }}
+                />
               )}
-              <Action
-                title={selectedTag ? `Tag: ${selectedTag}` : 'Choose tag'}
-                onPress={() => setChoosingTag(true)}
-                disabled={busy}
-                secondary
-              />
+              <View style={styles.options}>
+                <FocusOption label="Tag" value={selectedTag ?? 'Choose'} onPress={() => setChoosingTag(true)} disabled={busy} />
+                {focusGuard && (
+                  <>
+                    <View style={styles.separator} />
+                    <FocusOption
+                      label="Deep Focus"
+                      value={deepFocus?.enabled && guardPermission ? 'On' : 'Off'}
+                      onPress={() => setConfiguringDeepFocus(true)}
+                      disabled={busy}
+                    />
+                  </>
+                )}
+              </View>
               {choosingTag && (
                 <TagPicker
                   visible={isFocused}
@@ -209,22 +249,41 @@ export function FocusScreen({
                   onClose={() => setChoosingTag(false)}
                 />
               )}
-              {focusGuard && (
-                <Action
-                  title={deepFocus?.enabled && guardPermission ? 'Deep Focus: On' : 'Deep Focus: Off'}
-                  onPress={() => setConfiguringDeepFocus(true)}
-                  disabled={busy}
-                  secondary
-                />
-              )}
               <Action
                 title="Start focus"
                 disabled={busy || (mode === 'timer' && minutes === undefined)}
-                onPress={startFocus}
+                onPress={() => void startFocus()}
+                appearance="focus"
               />
             </>
           )}
         </>
+      )}
+      {active && endingSession === active.startedAt && (
+        <Modal transparent visible={isFocused} animationType="fade" onRequestClose={() => setEndingSession(null)}>
+          <View style={styles.scrim}>
+            <View style={styles.dialog} accessibilityViewIsModal>
+              <Text accessibilityRole="header" style={styles.dialogTitle}>End this session?</Text>
+              <Text style={styles.dialogBody}>
+                {stopwatch
+                  ? 'Stopping before 10 minutes leaves a withered plant.'
+                  : 'Your time is saved in History. This session won’t grow a plant.'}
+              </Text>
+              <FocusActionRow actions={[
+                { title: 'Keep focusing', onPress: () => setEndingSession(null) },
+                {
+                  title: stopwatch ? 'Stop focus' : 'End session',
+                  onPress: () => {
+                    setEndingSession(null)
+                    stopFocus()
+                  },
+                  disabled: busy,
+                  secondary: true,
+                },
+              ]} />
+            </View>
+          </View>
+        </Modal>
       )}
       {configuringDeepFocus && (
         <DeepFocusSettings
@@ -244,12 +303,14 @@ export function FocusScreen({
             if (!busy) setEditingNote(null)
           }}
         >
-          <SessionNoteEditor
-            note={editingNote.note}
-            busy={busy}
-            onSave={saveResultNote}
-            onClose={() => setEditingNote(null)}
-          />
+          <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.noteSafeArea}>
+            <SessionNoteEditor
+              note={editingNote.note}
+              busy={busy}
+              onSave={saveResultNote}
+              onClose={() => setEditingNote(null)}
+            />
+          </SafeAreaView>
         </Modal>
       )}
       {active && editingActiveStartedAt === active.startedAt && (
@@ -283,7 +344,28 @@ export function FocusScreen({
 }
 
 const styles = StyleSheet.create({
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 3, borderRadius: 10 },
-  selectedTab: { backgroundColor: '#203528' },
-  modes: { flexDirection: 'row', gap: 8 },
+  tab: {
+    flex: 1, minHeight: theme.target, alignItems: 'center', justifyContent: 'center',
+    paddingVertical: theme.space.small, paddingHorizontal: 3, borderRadius: theme.radius.control,
+  },
+  tabLabel: { color: theme.color.muted, fontSize: 15, textAlign: 'center' },
+  selectedTabLabel: { color: theme.color.primary, fontWeight: '700' },
+  selectedTab: { backgroundColor: theme.color.selected },
+  modes: {
+    flexDirection: 'row', gap: 4, padding: 4, borderWidth: 1, borderColor: theme.color.border,
+    borderRadius: theme.radius.card, backgroundColor: theme.color.surface,
+  },
+  options: { borderWidth: 1, borderColor: theme.color.border, borderRadius: theme.radius.card, overflow: 'hidden' },
+  separator: { height: StyleSheet.hairlineWidth, marginHorizontal: theme.space.large, backgroundColor: theme.color.border },
+  hint: { color: theme.color.muted, fontSize: 14 },
+  stopwatchGuidance: { gap: 4 },
+  guidanceTitle: { color: theme.color.text, fontSize: 15, fontWeight: '700' },
+  noteSafeArea: { flex: 1, backgroundColor: '#30252266' },
+  scrim: { flex: 1, justifyContent: 'center', backgroundColor: '#30252255', padding: theme.space.page },
+  dialog: {
+    width: '100%', maxWidth: 420, alignSelf: 'center', backgroundColor: theme.color.surface,
+    borderRadius: theme.radius.dialog, padding: theme.space.large, gap: theme.space.medium,
+  },
+  dialogTitle: { color: theme.color.text, fontSize: 23, fontWeight: '700' },
+  dialogBody: { color: theme.color.muted, fontSize: 15 },
 })
