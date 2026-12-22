@@ -16,6 +16,17 @@ export function AppKeyboardProvider({ children }: { children: ReactNode }) {
   return Provider ? <Provider>{children}</Provider> : <>{children}</>
 }
 
+export function KeyboardListForm({ children }: { children: ReactNode }) {
+  const AvoidingView = controller?.KeyboardAvoidingView
+  return AvoidingView ? (
+    <AvoidingView automaticOffset style={styles.fill} behavior="padding">{children}</AvoidingView>
+  ) : (
+    <KeyboardAvoidingView style={styles.fill} behavior={Platform.select({ ios: 'padding', android: 'height' })}>
+      {children}
+    </KeyboardAvoidingView>
+  )
+}
+
 export function KeyboardForm({ children, footer, style, contentStyle, footerStyle }: {
   children: ReactNode
   footer?: ReactNode
