@@ -49,3 +49,4 @@ yarn-error.*
 /docs/
 /mobile_app/AGENTS.md
 /mobile_app/docs/
+/design_system/references/local/

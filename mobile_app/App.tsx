@@ -84,12 +84,14 @@ export default function App() {
                 headerShadowVisible: false,
               }}
               screenLayout={({ children, route }) => {
-                const warm = route.name === 'Focus' || route.name === 'Garden'
+                const warm = route.name === 'Focus' || route.name === 'Garden' || route.name === 'History'
                 return (
                   <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.fill, warm && styles.focus]}>
-                    <SessionScreen loading={!state} error={error} onRetry={() => void retryLoad()} appearance={warm ? 'focus' : undefined}>
-                      {children}
-                    </SessionScreen>
+                    {route.name === 'History' && state ? children : (
+                      <SessionScreen loading={!state} error={error} onRetry={() => void retryLoad()} appearance={warm ? 'focus' : undefined}>
+                        {children}
+                      </SessionScreen>
+                    )}
                   </SafeAreaView>
                 )
               }}
@@ -161,8 +163,31 @@ export default function App() {
                   </FocusAware>
                 )}
               </Drawer.Screen>
-              <Drawer.Screen name="History">
-                {() => state && <HistoryScreen history={state.history} />}
+              <Drawer.Screen name="History" options={{
+                headerTitle: 'History',
+                headerStyle: styles.focus,
+                headerTitleStyle: styles.focusTitle,
+                headerTintColor: focusTheme.color.primary,
+              }}>
+                {() => state && (
+                  <FocusAware>
+                    {(isFocused) => (
+                      <>
+                        {isFocused && <StatusBar style="dark" />}
+                        <HistoryScreen
+                          history={state.history}
+                          error={error}
+                          tags={tags}
+                          tagColors={tagColors}
+                          onStartFocus={() => {
+                            clearResult()
+                            showFocus()
+                          }}
+                        />
+                      </>
+                    )}
+                  </FocusAware>
+                )}
               </Drawer.Screen>
               <Drawer.Screen name="Statistics">
                 {() => state && (
