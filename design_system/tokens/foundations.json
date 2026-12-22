@@ -1,0 +1,192 @@
+{
+  "Foundations": {
+    "radius": {
+      "dialog": {
+        "$value": "24",
+        "$type": "borderRadius",
+        "$description": ""
+      },
+      "control": {
+        "$value": "13",
+        "$type": "borderRadius",
+        "$description": ""
+      },
+      "card": {
+        "$value": "20",
+        "$type": "borderRadius",
+        "$description": ""
+      }
+    },
+    "color": {
+      "timer": {
+        "ground": {
+          "$value": "#DFC4A9",
+          "$type": "color",
+          "$description": ""
+        },
+        "card": {
+          "$value": "#F0D4BC",
+          "$type": "color",
+          "$description": ""
+        },
+        "light": {
+          "$value": "#F9E7CA",
+          "$type": "color",
+          "$description": ""
+        }
+      },
+      "action": {
+        "primary": {
+          "$value": "#573748",
+          "$type": "color",
+          "$description": ""
+        },
+        "pressed": {
+          "$value": "{color.text.primary}",
+          "$type": "color",
+          "$description": ""
+        },
+        "disabled": {
+          "$value": "#F0E5EC",
+          "$type": "color",
+          "$description": ""
+        }
+      },
+      "success": {
+        "surface": {
+          "$value": "#E9ECE0",
+          "$type": "color",
+          "$description": ""
+        },
+        "text": {
+          "$value": "#587251",
+          "$type": "color",
+          "$description": ""
+        }
+      },
+      "error": {
+        "text": {
+          "$value": "#843B31",
+          "$type": "color",
+          "$description": ""
+        },
+        "surface": {
+          "$value": "#F9EAE5",
+          "$type": "color",
+          "$description": ""
+        }
+      },
+      "text": {
+        "secondary": {
+          "$value": "#62524B",
+          "$type": "color",
+          "$description": ""
+        },
+        "primary": {
+          "$value": "#302522",
+          "$type": "color",
+          "$description": ""
+        }
+      },
+      "surface": {
+        "$value": "#FFFBF6",
+        "$type": "color",
+        "$description": ""
+      },
+      "border": {
+        "$value": "#E7D9CC",
+        "$type": "color",
+        "$description": ""
+      },
+      "background": {
+        "$value": "#FAF5EC",
+        "$type": "color",
+        "$description": ""
+      }
+    },
+    "font": {
+      "size": {
+        "body": {
+          "$value": "15",
+          "$type": "fontSizes",
+          "$description": ""
+        },
+        "caption": {
+          "$value": "13",
+          "$type": "fontSizes",
+          "$description": ""
+        },
+        "title": {
+          "$value": "35",
+          "$type": "fontSizes",
+          "$description": ""
+        }
+      },
+      "family": {
+        "display": {
+          "$value": [
+            "DM Serif Display"
+          ],
+          "$type": "fontFamilies",
+          "$description": ""
+        },
+        "body": {
+          "$value": [
+            "DM Sans"
+          ],
+          "$type": "fontFamilies",
+          "$description": ""
+        }
+      },
+      "weight": {
+        "regular": {
+          "$value": "400",
+          "$type": "fontWeights",
+          "$description": ""
+        },
+        "bold": {
+          "$value": "700",
+          "$type": "fontWeights",
+          "$description": ""
+        }
+      }
+    },
+    "size": {
+      "tap-target": {
+        "$value": "48",
+        "$type": "sizing",
+        "$description": ""
+      }
+    },
+    "space": {
+      "page": {
+        "$value": "24",
+        "$type": "spacing",
+        "$description": ""
+      },
+      "medium": {
+        "$value": "12",
+        "$type": "spacing",
+        "$description": ""
+      },
+      "large": {
+        "$value": "16",
+        "$type": "spacing",
+        "$description": ""
+      },
+      "small": {
+        "$value": "8",
+        "$type": "spacing",
+        "$description": ""
+      }
+    }
+  },
+  "$themes": [],
+  "$metadata": {
+    "tokenSetOrder": [
+      "Foundations"
+    ],
+    "activeThemes": [],
+    "activeSets": []
+  }
+}
