@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, Text, TextInput, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
 import { FocusActionRow } from '@/components/Action'
 import { focusTheme as theme } from '@/components/focusTheme'
 import { KeyboardForm } from '@/components/KeyboardForm'
@@ -21,30 +22,32 @@ export function SessionNoteEditor({ note, busy, onSave, onClose }: Props) {
   }
 
   return (
-    <KeyboardForm style={styles.backdrop} contentStyle={styles.content} footerStyle={styles.footer} footer={(
-      <FocusActionRow actions={[
-        { title: 'Cancel', onPress: onClose, disabled: busy, secondary: true },
-        { title: busy ? 'Saving note…' : saveFailed ? 'Try again' : 'Save note', onPress: () => void save(), disabled: busy },
-      ]} />
-    )}>
-      <View style={styles.card} accessibilityViewIsModal>
-        <Text accessibilityRole="header" style={styles.heading}>Session note</Text>
-        <Text style={styles.prompt}>What did you focus on?</Text>
-        <TextInput
-          accessibilityLabel="Session note"
-          multiline
-          editable={!busy}
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="Add a note…"
-          placeholderTextColor={theme.color.muted}
-          style={styles.input}
-        />
-        {saveFailed && (
-          <Text accessibilityRole="alert" style={styles.error}>Could not save your note. Your draft is still here.</Text>
-        )}
-      </View>
-    </KeyboardForm>
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.backdrop} accessibilityViewIsModal>
+      <KeyboardForm contentStyle={styles.content} footerStyle={styles.footer} footer={(
+        <FocusActionRow actions={[
+          { title: 'Cancel', onPress: onClose, disabled: busy, secondary: true },
+          { title: busy ? 'Saving note…' : saveFailed ? 'Try again' : 'Save note', onPress: () => void save(), disabled: busy },
+        ]} />
+      )}>
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>Session note</Text>
+          <Text style={styles.prompt}>What did you focus on?</Text>
+          <TextInput
+            accessibilityLabel="Session note"
+            multiline
+            editable={!busy}
+            value={draft}
+            onChangeText={setDraft}
+            placeholder="Add a note…"
+            placeholderTextColor={theme.color.muted}
+            style={styles.input}
+          />
+          {saveFailed && (
+            <Text accessibilityRole="alert" style={styles.error}>Could not save your note. Your draft is still here.</Text>
+          )}
+        </View>
+      </KeyboardForm>
+    </SafeAreaView>
   )
 }
 
