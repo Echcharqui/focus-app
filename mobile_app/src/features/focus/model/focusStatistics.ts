@@ -24,10 +24,28 @@ export function getPeriodRange(now: Date, period: StatisticsPeriod, offset = 0):
 }
 
 export function getTagDistribution(history: readonly Session[], range: PeriodRange) {
+  const { totalMs, groups } = getFocusStatistics(history, range)
+  return { totalMs, groups }
+}
+
+export function getFocusBucketIndex(date: Date, period: StatisticsPeriod): number {
+  switch (period) {
+    case 'day': return Math.floor(date.getHours() / 6)
+    case 'week': return (date.getDay() + 6) % 7
+    case 'month': return Math.floor((date.getDate() - 1) / 7)
+    case 'year': return date.getMonth()
+  }
+}
+
+export function getFocusStatistics(history: readonly Session[], range: PeriodRange, period?: StatisticsPeriod) {
   const start = range.start.getTime()
   const end = range.end.getTime()
+  const lastDay = new Date(end - 1).getDate()
+  const bucketCounts = { day: 4, week: 7, month: Math.ceil(lastDay / 7), year: 12 }
+  const buckets = Array<number>(period ? bucketCounts[period] : 0).fill(0)
   const totals = new Map<string | undefined, number>()
   let totalMs = 0
+  let count = 0
 
   for (const session of history) {
     if (session.outcome !== 'completed' || session.endedAt < start || session.endedAt >= end) continue
@@ -35,6 +53,8 @@ export function getTagDistribution(history: readonly Session[], range: PeriodRan
     if (durationMs <= 0) continue
     totals.set(session.tag, (totals.get(session.tag) ?? 0) + durationMs)
     totalMs += durationMs
+    count++
+    if (period) buckets[getFocusBucketIndex(new Date(session.endedAt), period)] += durationMs
   }
 
   const groups = Array.from(totals, ([tag, durationMs]) => ({
@@ -43,5 +63,5 @@ export function getTagDistribution(history: readonly Session[], range: PeriodRan
     share: durationMs / totalMs,
   })).sort((a, b) => b.durationMs - a.durationMs)
 
-  return { totalMs, groups }
+  return { totalMs, groups, count, buckets }
 }
