@@ -84,11 +84,11 @@ export default function App() {
                 headerShadowVisible: false,
               }}
               screenLayout={({ children, route }) => {
-                const warm = route.name === 'Focus' || route.name === 'Garden' || route.name === 'History'
+                const hasList = route.name === 'History' || route.name === 'Statistics'
                 return (
-                  <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.fill, warm && styles.focus]}>
-                    {route.name === 'History' && state ? children : (
-                      <SessionScreen loading={!state} error={error} onRetry={() => void retryLoad()} appearance={warm ? 'focus' : undefined}>
+                  <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.fill, styles.focus]}>
+                    {hasList && state ? children : (
+                      <SessionScreen loading={!state} error={error} onRetry={() => void retryLoad()} appearance="focus">
                         {children}
                       </SessionScreen>
                     )}
@@ -189,9 +189,21 @@ export default function App() {
                   </FocusAware>
                 )}
               </Drawer.Screen>
-              <Drawer.Screen name="Statistics">
+              <Drawer.Screen name="Statistics" options={{
+                headerTitle: 'Statistics',
+                headerStyle: styles.focus,
+                headerTitleStyle: styles.focusTitle,
+                headerTintColor: focusTheme.color.primary,
+              }}>
                 {() => state && (
-                  <StatisticsScreen history={state.history} tags={tags} tagColors={tagColors} />
+                  <FocusAware>
+                    {(isFocused) => (
+                      <>
+                        {isFocused && <StatusBar style="dark" />}
+                        <StatisticsScreen history={state.history} error={error} tags={tags} tagColors={tagColors} />
+                      </>
+                    )}
+                  </FocusAware>
                 )}
               </Drawer.Screen>
             </Drawer.Navigator>
