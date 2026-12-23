@@ -4,7 +4,7 @@ import { createDrawerNavigator, DrawerContentScrollView, DrawerItemList } from '
 import type { DrawerContentComponentProps } from '@react-navigation/drawer'
 import { DefaultTheme, DrawerActions, NavigationContainer, useIsFocused, useNavigationContainerRef } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { focusTheme } from '@/components/focusTheme'
@@ -14,6 +14,7 @@ import { useSessions } from '@/features/focus/useSessions'
 import { FocusScreen } from '@/screens/FocusScreen'
 import { GardenScreen } from '@/screens/GardenScreen'
 import { HistoryScreen } from '@/screens/HistoryScreen'
+import { PrivacyScreen } from '@/screens/PrivacyScreen'
 import { StatisticsScreen } from '@/screens/StatisticsScreen'
 
 type DrawerRoutes = {
@@ -21,14 +22,25 @@ type DrawerRoutes = {
   Garden: undefined
   History: undefined
   Statistics: undefined
+  Privacy: undefined
 }
 
 const Drawer = createDrawerNavigator<DrawerRoutes>()
-const routeDescriptions: Record<keyof DrawerRoutes, string> = {
+const routeDescriptions: Partial<Record<keyof DrawerRoutes, string>> = {
   Focus: 'Start a session',
   Garden: 'See what you’ve grown',
   History: 'Review past sessions',
   Statistics: 'Explore your focus time',
+}
+const brandIcon = require('./assets/icon.png')
+
+function SproutTitle() {
+  return (
+    <View style={styles.brandTitle}>
+      <Image source={brandIcon} style={styles.brandIcon} accessible={false} />
+      <Text accessibilityRole="header" numberOfLines={1} style={[styles.focusTitle, styles.brandName]}>Sprout Focus</Text>
+    </View>
+  )
 }
 
 const theme = {
@@ -111,10 +123,10 @@ export default function App() {
                 drawerLabel: ({ focused }) => (
                   <View style={styles.drawerLabel}>
                     <View style={styles.drawerLabelHeader}>
-                      <Text style={styles.drawerLabelTitle}>{route.name}</Text>
+                      <Text style={styles.drawerLabelTitle}>{route.name === 'Privacy' ? 'Privacy policy' : route.name}</Text>
                       {focused && <Text style={styles.drawerCurrent}>Current</Text>}
                     </View>
-                    <Text style={styles.drawerDescription}>{routeDescriptions[route.name]}</Text>
+                    {routeDescriptions[route.name] && <Text style={styles.drawerDescription}>{routeDescriptions[route.name]}</Text>}
                   </View>
                 ),
                 headerTitle: '',
@@ -125,7 +137,7 @@ export default function App() {
                 const hasList = route.name === 'History' || route.name === 'Statistics'
                 return (
                   <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.fill, styles.focus]}>
-                    {hasList && state ? children : (
+                    {route.name === 'Privacy' || (hasList && state) ? children : (
                       <SessionScreen loading={!state} error={error} onRetry={() => void retryLoad()} appearance="focus">
                         {children}
                       </SessionScreen>
@@ -135,7 +147,7 @@ export default function App() {
               }}
             >
               <Drawer.Screen name="Focus" options={{
-                headerTitle: 'Sprout Focus',
+                headerTitle: SproutTitle,
                 headerStyle: styles.focus,
                 headerTitleStyle: styles.focusTitle,
                 headerTintColor: focusTheme.color.primary,
@@ -244,6 +256,11 @@ export default function App() {
                   </FocusAware>
                 )}
               </Drawer.Screen>
+              <Drawer.Screen name="Privacy" component={PrivacyScreen} options={{
+                headerTitle: 'Privacy policy',
+                headerStyle: styles.focus,
+                headerTitleStyle: styles.focusTitle,
+              }} />
             </Drawer.Navigator>
           </NavigationContainer>
         </SafeAreaProvider>
@@ -256,6 +273,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   focus: { backgroundColor: focusTheme.color.background },
   focusTitle: { fontFamily: focusTheme.displayFont, fontSize: 32 },
+  brandTitle: { flexDirection: 'row', alignItems: 'center', gap: focusTheme.space.small },
+  brandIcon: { width: 30, height: 30, borderRadius: 8 },
+  brandName: { flexShrink: 1, fontSize: 26, color: focusTheme.color.primary },
   drawer: { backgroundColor: focusTheme.color.background },
   drawerHeader: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: focusTheme.space.small,
