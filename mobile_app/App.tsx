@@ -135,7 +135,7 @@ export default function App() {
               }}
             >
               <Drawer.Screen name="Focus" options={{
-                headerTitle: 'Focus',
+                headerTitle: 'Sprout Focus',
                 headerStyle: styles.focus,
                 headerTitleStyle: styles.focusTitle,
                 headerTintColor: focusTheme.color.primary,
