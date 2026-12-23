@@ -12,6 +12,7 @@ type FocusGuardModule = {
   getAccess(): Promise<GuardAccess>
   openSettings(access: GuardSetting): Promise<void>
   listApps(): Promise<GuardApp[]>
+  getAppIcon?(packageName: string): Promise<string | null>
   setBlockedSession(startedAt: number | null, deadline: number | null, blockedPackages: string[]): Promise<void>
 }
 

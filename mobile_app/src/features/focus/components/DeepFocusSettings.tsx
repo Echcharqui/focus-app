@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AppState, FlatList, Keyboard, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
+import { AppState, FlatList, Image, Keyboard, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Action } from '@/components/Action'
 import { KeyboardListForm } from '@/components/KeyboardForm'
@@ -18,6 +18,32 @@ type Props = {
 
 function appKey(app: GuardApp) {
   return app.id
+}
+
+function GuardAppIcon({ packageName, requests }: {
+  packageName: string
+  requests: Map<string, Promise<string | null>>
+}) {
+  const [uri, setUri] = useState<string | null>(null)
+
+  useEffect(() => {
+    const guard = focusGuard
+    if (!guard?.getAppIcon) return
+    let request = requests.get(packageName)
+    if (!request) {
+      request = guard.getAppIcon(packageName).catch(() => null)
+      requests.set(packageName, request)
+    }
+    let mounted = true
+    void request.then((icon) => {
+      if (mounted) setUri(icon)
+    })
+    return () => { mounted = false }
+  }, [packageName, requests])
+
+  return uri
+    ? <Image source={{ uri }} style={styles.appIcon} resizeMode="contain" accessible={false} />
+    : <View style={styles.appIcon} />
 }
 
 function PermissionCard({ title, detail, action, granted, onPress }: {
@@ -44,6 +70,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
   const [apps, setApps] = useState<GuardApp[] | null>(null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
+  const [iconRequests] = useState(() => new Map<string, Promise<string | null>>())
   const ready = access?.usage && access.overlay
   const blocked = useMemo(() => new Set(settings.blockedApps), [settings.blockedApps])
   const query = search.trim().toLowerCase()
@@ -210,7 +237,7 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
                   onPress={() => toggleBlocked(app.id)}
                   style={styles.app}
                 >
-                  <View style={styles.appIcon}><Text style={styles.appInitial}>{app.label.slice(0, 1).toUpperCase()}</Text></View>
+                  <GuardAppIcon packageName={app.id} requests={iconRequests} />
                   <Text style={styles.appLabel}>{app.label}</Text>
                   <Text style={[styles.blockLabel, isBlocked && styles.blocked]}>{isBlocked ? 'Blocked' : 'Block'}</Text>
                 </Pressable>
@@ -257,10 +284,7 @@ const styles = StyleSheet.create({
     padding: theme.space.medium, marginBottom: theme.space.small, borderRadius: theme.radius.control,
     borderWidth: 1, borderColor: theme.color.border, backgroundColor: theme.color.surface,
   },
-  appIcon: {
-    width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.apricot,
-  },
-  appInitial: { color: theme.color.primary, fontSize: 15, fontWeight: '700' },
+  appIcon: { width: 32, height: 32 },
   appLabel: { flex: 1, color: theme.color.text, fontSize: 16, fontWeight: '700' },
   blockLabel: {
     color: theme.color.primary, fontWeight: '700', fontSize: 14, padding: theme.space.small, borderRadius: theme.radius.control,
