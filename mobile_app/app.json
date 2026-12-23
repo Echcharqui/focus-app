@@ -11,9 +11,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#573748",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -23,7 +22,22 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      ["expo-navigation-bar", { "style": "dark", "enforceContrast": false }]
+      [
+        "expo-navigation-bar",
+        {
+          "style": "dark",
+          "enforceContrast": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FAF5EC",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 208,
+          "resizeMode": "contain"
+        }
+      ]
     ],
     "extra": {
       "eas": {
