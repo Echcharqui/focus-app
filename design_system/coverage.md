@@ -1,4 +1,4 @@
-# Focus App design coverage
+# Sprout Focus design coverage
 
 Track the user-visible states in the Android app here. A checked item has an editable Penpot draft. Review status and design decisions live in [AGENTS.md](AGENTS.md).
 
