@@ -1,9 +1,9 @@
 <resources>
-  <string name="focus_guard_label">Focus App Deep Focus</string>
+  <string name="focus_guard_label">Sprout Focus Deep Focus</string>
   <string name="focus_guard_block_title">Deep Focus is on</string>
   <string name="focus_guard_block_body">You blocked this app for this session.</string>
-  <string name="focus_guard_return">Return to Focus App</string>
-  <string name="focus_guard_return_failed">Open Focus App from your Home screen.</string>
+  <string name="focus_guard_return">Return to Sprout Focus</string>
+  <string name="focus_guard_return_failed">Open Sprout Focus from your Home screen.</string>
   <string name="focus_guard_running">Deep Focus is running</string>
   <string name="focus_guard_monitoring">Your selected apps are blocked for this session.</string>
   <string name="focus_guard_stop">Stop Deep Focus</string>

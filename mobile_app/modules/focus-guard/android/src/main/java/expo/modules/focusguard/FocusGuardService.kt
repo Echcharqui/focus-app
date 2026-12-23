@@ -211,7 +211,7 @@ class FocusGuardService : Service() {
     })
     panel.addView(Button(this).apply {
       setText(R.string.focus_guard_return)
-      setOnClickListener { openFocusApp() }
+      setOnClickListener { openSproutFocus() }
     })
 
     val params = WindowManager.LayoutParams(
@@ -235,7 +235,7 @@ class FocusGuardService : Service() {
     runCatching { windows.removeViewImmediate(current) }
   }
 
-  private fun openFocusApp() {
+  private fun openSproutFocus() {
     val intent = packageManager.getLaunchIntentForPackage(packageName)
     if (intent == null || runCatching {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

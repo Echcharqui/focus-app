@@ -47,7 +47,7 @@ function FocusDrawerContent(props: DrawerContentComponentProps) {
   return (
     <DrawerContentScrollView {...props}>
       <View style={styles.drawerHeader}>
-        <Text accessibilityRole="header" style={styles.drawerTitle}>Focus App</Text>
+        <Text accessibilityRole="header" style={styles.drawerTitle}>Sprout Focus</Text>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close navigation menu"
