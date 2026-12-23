@@ -1,0 +1,17 @@
+App name
+Sprout Focus
+
+Short description
+Stay focused with timers and grow a garden from completed sessions.
+
+Full description
+Sprout Focus turns time spent focusing into a garden you can grow one session at a time.
+
+Set a countdown for a task or use the stopwatch when you want to work without a fixed end time. Complete sessions to earn plants and see them in your garden.
+
+Add tags and notes to give your sessions context. Review your session history and check your focus time by day, week, month, or year.
+
+Need fewer distractions? On Android, optional Deep Focus lets you choose distracting apps and prompts you to return to your timer if you open them during a session.
+
+Support email
+pocketmosaicapps@gmail.com
