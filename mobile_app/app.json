@@ -10,6 +10,11 @@
       "supportsTablet": true
     },
     "android": {
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#573748",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -34,7 +39,7 @@
         {
           "backgroundColor": "#FAF5EC",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 208,
+          "imageWidth": 248,
           "resizeMode": "contain"
         }
       ]
