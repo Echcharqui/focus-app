@@ -1,6 +1,6 @@
-# Focus App · Design system
+# Sprout Focus · Design system
 
-Edit the [Focus App Design System file in Penpot](https://design.penpot.app/?screen=workspace&team-id=abd6e11f-0a53-80b6-8009-1dedc058b2ab&file-id=abd6e11f-0a53-80b6-8009-1defd1179fe6&page-id=abd6e11f-0a53-80b6-8009-1defd1179fe7). Read [AGENTS.md](AGENTS.md) for the approved direction and use the [coverage checklist](coverage.md) to track screens and states.
+Edit the [design system file in Penpot](https://design.penpot.app/?screen=workspace&team-id=abd6e11f-0a53-80b6-8009-1dedc058b2ab&file-id=abd6e11f-0a53-80b6-8009-1defd1179fe6&page-id=abd6e11f-0a53-80b6-8009-1defd1179fe7). Read [AGENTS.md](AGENTS.md) for the approved direction and use the [coverage checklist](coverage.md) to track screens and states.
 
 ## Editable backups
 

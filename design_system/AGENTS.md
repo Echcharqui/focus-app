@@ -1,8 +1,8 @@
-# Focus App design context
+# Sprout Focus design context
 
 ## Scope
 
-Work in the [Focus App Design System](https://design.penpot.app/?screen=workspace&team-id=abd6e11f-0a53-80b6-8009-1dedc058b2ab&file-id=abd6e11f-0a53-80b6-8009-1defd1179fe6&page-id=abd6e11f-0a53-80b6-8009-1defd1179fe7) file. Connect the live file through Penpot MCP and verify its name and page before editing. The first board is **Focus · Timer setup**. Implement app changes separately under `mobile_app/` when requested.
+Work in the [live design system](https://design.penpot.app/?screen=workspace&team-id=abd6e11f-0a53-80b6-8009-1dedc058b2ab&file-id=abd6e11f-0a53-80b6-8009-1defd1179fe6&page-id=abd6e11f-0a53-80b6-8009-1defd1179fe7) file. Connect the live file through Penpot MCP and verify its name and page before editing. The first board is **Focus · Timer setup**. Implement app changes separately under `mobile_app/` when requested.
 
 ## Git ownership
 
@@ -15,7 +15,7 @@ Work in the [Focus App Design System](https://design.penpot.app/?screen=workspac
 - Use warm cream `#FAF5EC` for the screen, apricot `#F0D4BC` for the timer card, and plum `#573748` for the primary action and countdown. The current draft uses DM Sans for controls and DM Serif Display for the Focus heading.
 - Keep the sprout at its approved size. The timer sits in the upper left of the card, and the plant sits below and to the right. The current draft uses the app's existing sprout.
 - Give the timer and plant a purpose in the setup view. The approved copy is **Your next session** and **Finish this session to grow your garden.**
-- Use the Forest references for soft lighting, depth, and where the viewer's eye goes. Create original screen layouts and artwork for Focus App.
+- Use the Forest references for soft lighting, depth, and where the viewer's eye goes. Create original screen layouts and artwork for Sprout Focus.
 - The user approved the previous prototype batch, including custom duration, the stopwatch goal and result states, the drawer and session editor drafts, and the Deep Focus permission and search examples.
 
 ## Current prototype
@@ -40,9 +40,9 @@ Work in the [Focus App Design System](https://design.penpot.app/?screen=workspac
 - **History · Tag and note examples** covers long and missing values. In Statistics, use the previous and next arrows on Day, Week, and Year to review both ends of each range.
 - Tag editor examples show valid names and color choices, the selected tag after creation, a duplicate-name error, and disabled actions while saving. The note saving board keeps the Garden draft visible. Pending boards show the transient state for review.
 - The session recovery examples show loading, retry after a load failure, and retry after a completed countdown fails to save. The countdown stays at zero until the session saves and its reward can be shown.
-- Deep Focus examples show access checking, access still off, failure to open settings, turning the feature off with the block list retained, blocking and unblocking, and the toast Android shows when Focus App cannot reopen from a blocked app.
+- Deep Focus examples show access checking, access still off, failure to open settings, turning the feature off with the block list retained, blocking and unblocking, and the toast Android shows when Sprout Focus cannot reopen from a blocked app.
 - The Android notification examples include the stopwatch limit and the system permission prompt. Both permission choices lead to the running timer in the prototype. The stopwatch-limit notification leads to its own result board.
-- The Android Settings handoff drafts cover Usage Access, display over other apps, and the optional battery setting. The switches in the prototype combine granting access and returning to Focus App. Android Back without changes returns to the app, which checks permissions when it becomes active.
+- The Android Settings handoff drafts cover Usage Access, display over other apps, and the optional battery setting. The switches in the prototype combine granting access and returning to Sprout Focus. Android Back without changes returns to the app, which checks permissions when it becomes active.
 - Back closes the open drawer before navigating through drawer history. In Garden, Back closes an idle editor to plant details first, then returns to the journal. A saving note keeps the editor open. Confirm these paths on a phone with Android gestures.
 - **Components · Controls** and **Components · Content and feedback** contain 13 reusable components. The live file has an active Foundations set with 30 tokens. The review backup and standalone JSON both include the set. Use 48 dp as the app touch target. The large-text drafts demonstrate wrapping in Focus and Garden, and the compact drawer and Statistics controls need Android checks.
 - The design handoff contains 81 boards. The prototype models both permission orders, keeps the current app-list state when clearing search, and shows the correct duration in the stopwatch result note editors. The Android implementation checks remain in the coverage checklist.
