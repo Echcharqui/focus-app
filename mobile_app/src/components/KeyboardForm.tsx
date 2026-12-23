@@ -1,9 +1,9 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 import {
-  KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TurboModuleRegistry, View,
+  KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TurboModuleRegistry, View,
 } from 'react-native'
-import type { StyleProp, ViewStyle } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { focusTheme as theme } from './focusTheme'
 
 // Older development builds can still load the JavaScript bundle during the native rebuild.
 const controller = Platform.OS !== 'web' && TurboModuleRegistry.get('KeyboardController')
@@ -16,7 +16,7 @@ export function AppKeyboardProvider({ children }: { children: ReactNode }) {
   return Provider ? <Provider>{children}</Provider> : <>{children}</>
 }
 
-export function KeyboardListForm({ children }: { children: ReactNode }) {
+function KeyboardViewport({ children }: { children: ReactNode }) {
   const AvoidingView = controller?.KeyboardAvoidingView
   return AvoidingView ? (
     <AvoidingView automaticOffset style={styles.fill} behavior="padding">{children}</AvoidingView>
@@ -27,56 +27,43 @@ export function KeyboardListForm({ children }: { children: ReactNode }) {
   )
 }
 
-export function KeyboardForm({ children, footer, style, contentStyle, footerStyle }: {
+export function KeyboardListForm({ children }: { children: ReactNode }) {
+  return <KeyboardViewport>{children}</KeyboardViewport>
+}
+
+export function KeyboardDialog({ title, children, actions }: {
+  title: string
   children: ReactNode
-  footer?: ReactNode
-  style?: StyleProp<ViewStyle>
-  contentStyle?: StyleProp<ViewStyle>
-  footerStyle?: StyleProp<ViewStyle>
+  actions: ReactNode
 }) {
-  const [footerHeight, setFooterHeight] = useState(0)
-
-  if (!controller) {
-    return (
-      <KeyboardAvoidingView
-        style={[styles.fill, style]}
-        behavior={Platform.select({ ios: 'padding', android: 'height' })}
-      >
-        <ScrollView style={styles.fill} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
-        {footer && <View style={footerStyle}>{footer}</View>}
-      </KeyboardAvoidingView>
-    )
-  }
-
-  const { KeyboardAwareScrollView, KeyboardStickyView } = controller
   return (
-    <View style={[styles.fill, style]}>
-      <KeyboardAwareScrollView
-        style={styles.fill}
-        contentContainerStyle={contentStyle}
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={footerHeight + 12}
-        extraKeyboardSpace={footerHeight}
-        disableScrollOnKeyboardHide
-      >
-        {children}
-        {footerHeight > 0 && <View style={{ height: footerHeight }} />}
-      </KeyboardAwareScrollView>
-      {footer && (
-        <KeyboardStickyView
-          style={[styles.footer, footerStyle]}
-          onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}
-        >
-          {footer}
-        </KeyboardStickyView>
-      )}
-    </View>
+    <SafeAreaView style={styles.backdrop} accessibilityViewIsModal>
+      <KeyboardViewport>
+        <View style={styles.dialogArea}>
+          <View style={styles.card}>
+            <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.content}>
+              <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+              {children}
+            </ScrollView>
+            <View style={styles.actions}>{actions}</View>
+          </View>
+        </View>
+      </KeyboardViewport>
+    </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  footer: { position: 'absolute', right: 0, bottom: 0, left: 0 },
+  backdrop: { flex: 1, backgroundColor: '#30252266' },
+  dialogArea: { flex: 1, justifyContent: 'center', padding: theme.space.large },
+  card: {
+    alignSelf: 'center', width: '100%', maxWidth: 420, flexShrink: 1,
+    backgroundColor: theme.color.surface, borderColor: theme.color.border, borderWidth: 1,
+    borderRadius: theme.radius.dialog, overflow: 'hidden',
+  },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  content: { gap: theme.space.medium, padding: theme.space.large },
+  title: { color: theme.color.primary, fontSize: 28, fontFamily: theme.displayFont },
+  actions: { borderTopWidth: 1, borderColor: theme.color.border, padding: theme.space.large, paddingTop: theme.space.medium },
 })

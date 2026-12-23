@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { Action } from '@/components/Action'
-import { KeyboardForm } from '@/components/KeyboardForm'
+import { Action, FocusActionRow } from '@/components/Action'
+import { KeyboardDialog } from '@/components/KeyboardForm'
 import { focusTheme as theme } from '@/components/focusTheme'
 import { findTag } from '../model/sessions'
 import { defaultTagColor, getTagColor, tagPalette } from '../model/tagColors'
@@ -74,105 +74,95 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
     if (await onSelect(tag) === false) setMessage('Could not save the tag. Try again.')
   }
 
-  const content = (
-    <SafeAreaView edges={['top', 'right', 'bottom', 'left']} style={styles.backdrop} accessibilityViewIsModal>
-      {editor ? (
-        <KeyboardForm
-          contentStyle={styles.editorContent}
-          footerStyle={styles.footer}
-          footer={(
-            <Action
-              title={busy ? 'Saving tag…' : editor.original === undefined ? 'Create tag' : 'Save changes'}
-              appearance="focus"
-              onPress={() => void saveTag()}
-              disabled={disabled}
-            />
-          )}
-        >
-          <View style={styles.card}>
-            <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.heading}>{editor.original === undefined ? 'Create a tag' : 'Edit tag'}</Text>
-              <Action title="Cancel" appearance="focus" secondary disabled={busy} onPress={close} />
+  const content = editor ? (
+    <KeyboardDialog title={editor.original === undefined ? 'Create a tag' : 'Edit tag'} actions={(
+      <FocusActionRow actions={[
+        { title: 'Cancel', onPress: close, disabled: busy, secondary: true },
+        {
+          title: busy ? 'Saving tag…' : editor.original === undefined ? 'Create tag' : 'Save changes',
+          onPress: () => void saveTag(),
+          disabled,
+        },
+      ]} />
+    )}>
+      <TextInput
+        accessibilityLabel={editor.original === undefined ? 'New tag name' : 'Rename tag'}
+        value={draft}
+        editable={!busy}
+        onChangeText={(text) => {
+          setDraft(text)
+          setMessage('')
+        }}
+        onSubmitEditing={() => void saveTag()}
+        returnKeyType="done"
+        placeholder="Tag name"
+        placeholderTextColor={theme.color.muted}
+        style={styles.input}
+      />
+      <Text style={styles.label}>Tag color</Text>
+      <View style={styles.palette}>
+        {tagPalette.map(({ name: colorName, hex }) => (
+          <Pressable
+            key={hex}
+            accessibilityRole="radio"
+            accessibilityLabel={colorName}
+            accessibilityState={{ checked: color === hex, disabled: busy }}
+            disabled={busy}
+            onPress={() => setDraftColor(hex)}
+            style={styles.swatch}
+          >
+            <View style={[styles.swatchDot, { backgroundColor: hex }]}>
+              {color === hex && <Text style={styles.check}>✓</Text>}
             </View>
-            <TextInput
-              accessibilityLabel={editor.original === undefined ? 'New tag name' : 'Rename tag'}
-              value={draft}
-              editable={!busy}
-              onChangeText={(text) => {
-                setDraft(text)
-                setMessage('')
-              }}
-              onSubmitEditing={() => void saveTag()}
-              returnKeyType="done"
-              placeholder="Tag name"
-              placeholderTextColor={theme.color.muted}
-              style={styles.input}
-            />
-            <Text style={styles.label}>Tag color</Text>
-            <View style={styles.palette}>
-              {tagPalette.map(({ name: colorName, hex }) => (
-                <Pressable
-                  key={hex}
-                  accessibilityRole="radio"
-                  accessibilityLabel={colorName}
-                  accessibilityState={{ checked: color === hex, disabled: busy }}
-                  disabled={busy}
-                  onPress={() => setDraftColor(hex)}
-                  style={styles.swatch}
-                >
-                  <View style={[styles.swatchDot, { backgroundColor: hex }]}>
-                    {color === hex && <Text style={styles.check}>✓</Text>}
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-            {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
-          </View>
-        </KeyboardForm>
-      ) : (
-        <View style={styles.picker}>
-          <View style={[styles.card, styles.pickerCard]}>
-            <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.heading}>Session tag</Text>
-              <Action title="Close" appearance="focus" secondary disabled={busy} onPress={close} />
-            </View>
-            <Text style={styles.label}>Choose a tag</Text>
-            {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
-            <FlatList
-              data={choices}
-              keyExtractor={tagKey}
-              style={styles.list}
-              renderItem={({ item: tag }) => (
-                <View style={styles.row}>
-                  <Pressable
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: selected === tag, disabled: busy }}
-                    disabled={busy}
-                    onPress={() => void chooseTag(tag)}
-                    style={[styles.option, selected === tag && styles.selected]}
-                  >
-                    <View style={[styles.dot, { backgroundColor: getTagColor(tag, tags, tagColors) }]} />
-                    <Text style={styles.optionLabel}>{tag ?? 'No tag'}</Text>
-                    {selected === tag && <Text style={styles.check}>✓</Text>}
-                  </Pressable>
-                  {onRename && tag !== undefined && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit ${tag}`}
-                      disabled={busy}
-                      onPress={() => openEditor(tag)}
-                      style={styles.rename}
-                    >
-                      <Text style={styles.link}>Edit</Text>
-                    </Pressable>
-                  )}
-                </View>
-              )}
-            />
-            {onCreate && <Action title="Create a tag" appearance="focus" onPress={() => openEditor()} disabled={busy} />}
-          </View>
+          </Pressable>
+        ))}
+      </View>
+      {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+    </KeyboardDialog>
+  ) : (
+    <SafeAreaView style={styles.backdrop} accessibilityViewIsModal>
+    <View style={styles.picker}>
+      <View style={[styles.card, styles.pickerCard]}>
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.heading}>Session tag</Text>
+          <Action title="Close" appearance="focus" secondary disabled={busy} onPress={close} />
         </View>
-      )}
+        <Text style={styles.label}>Choose a tag</Text>
+        {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+        <FlatList
+          data={choices}
+          keyExtractor={tagKey}
+          style={styles.list}
+          renderItem={({ item: tag }) => (
+            <View style={styles.row}>
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected === tag, disabled: busy }}
+                disabled={busy}
+                onPress={() => void chooseTag(tag)}
+                style={[styles.option, selected === tag && styles.selected]}
+              >
+                <View style={[styles.dot, { backgroundColor: getTagColor(tag, tags, tagColors) }]} />
+                <Text style={styles.optionLabel}>{tag ?? 'No tag'}</Text>
+                {selected === tag && <Text style={styles.check}>✓</Text>}
+              </Pressable>
+              {onRename && tag !== undefined && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${tag}`}
+                  disabled={busy}
+                  onPress={() => openEditor(tag)}
+                  style={styles.rename}
+                >
+                  <Text style={styles.link}>Edit</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+        />
+        {onCreate && <Action title="Create a tag" appearance="focus" onPress={() => openEditor()} disabled={busy} />}
+      </View>
+    </View>
     </SafeAreaView>
   )
 
@@ -184,8 +174,6 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: '#30252266' },
   picker: { flex: 1, justifyContent: 'center', padding: theme.space.large },
   pickerCard: { flexShrink: 1 },
-  editorContent: { flexGrow: 1, justifyContent: 'center', padding: theme.space.large },
-  footer: { padding: theme.space.medium, backgroundColor: theme.color.surface },
   card: {
     width: '100%', maxWidth: 420, alignSelf: 'center', gap: theme.space.medium, padding: theme.space.large,
     borderRadius: theme.radius.dialog, backgroundColor: theme.color.background, borderWidth: 1, borderColor: theme.color.border,

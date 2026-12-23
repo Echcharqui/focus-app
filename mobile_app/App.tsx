@@ -89,7 +89,7 @@ export default function App() {
   const tagColors = state?.tagColors ?? []
 
   return (
-    <GestureHandlerRootView style={styles.fill}>
+    <GestureHandlerRootView style={[styles.fill, styles.focus]}>
       <AppKeyboardProvider>
         <SafeAreaProvider>
           <StatusBar style="dark" />
