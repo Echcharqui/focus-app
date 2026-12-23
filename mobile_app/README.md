@@ -1,17 +1,17 @@
-# Focus App · Mobile app
+# Sprout Focus · Mobile app
 
-Focus App is an Android productivity app that turns focus sessions into a garden. Run a countdown or stopwatch, grow a plant when you finish, and see how your focus time changes over time.
+Sprout Focus is an Android productivity app that turns focus sessions into a garden. Run a countdown or stopwatch, grow a plant when you finish, and see how your focus time changes over time.
 
 ## Features
 
 - **Focus** — Set a custom countdown or use the stopwatch. Add tags and notes to your sessions.
 - **Garden** — Browse plants earned from completed sessions.
 - **History and Statistics** — Review past sessions and see focus time by period or tag.
-- **Deep Focus** — Choose apps to block during a session. If you open a selected app, Focus App displays a prompt to return to your timer.
+- **Deep Focus** — Choose apps to block during a session. If you open a selected app, Sprout Focus displays a prompt to return to your timer.
 
 ## Run on Android
 
-Use Node.js 24 LTS (24.3 or later), npm, and an Android device or emulator. Focus App uses a custom Kotlin module and runs in an [Expo development build](https://docs.expo.dev/develop/development-builds/introduction/).
+Use Node.js 24 LTS (24.3 or later), npm, and an Android device or emulator. Sprout Focus uses a custom Kotlin module and runs in an [Expo development build](https://docs.expo.dev/develop/development-builds/introduction/).
 
 From the Git repository root, enter the app directory and install the project dependencies.
 
@@ -83,7 +83,7 @@ config:
     padding: 5
 ---
 flowchart LR
-    Root["Focus App"] --- Entry["index.ts · App.tsx"]
+    Root["Sprout Focus"] --- Entry["index.ts · App.tsx"]
     Root --- Screens["src/screens/"]
     Root --- UI["src/components/"]
     Root --- Focus["src/features/focus/"]

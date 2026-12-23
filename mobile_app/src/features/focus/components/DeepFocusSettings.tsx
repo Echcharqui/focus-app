@@ -152,19 +152,19 @@ export function DeepFocusSettings({ settings, busy, onChange, onClose, visible }
                       <Text accessibilityRole="header" style={styles.sectionTitle}>
                         {access.usage || access.overlay ? 'One permission left' : 'Make space to focus'}
                       </Text>
-                      <Text style={styles.muted}>During a Deep Focus session, Focus App can show a return prompt over apps you choose to block.</Text>
+                      <Text style={styles.muted}>During a Deep Focus session, Sprout Focus can show a return prompt over apps you choose to block.</Text>
                     </View>
                     <Text accessibilityRole="header" style={styles.sectionTitle}>Android permissions</Text>
                     <PermissionCard
                       title="Usage Access"
-                      detail="Lets Focus App identify which app you open during a Deep Focus session."
+                      detail="Lets Sprout Focus identify which app you open during a Deep Focus session."
                       action="Agree and open Usage Access"
                       granted={access.usage}
                       onPress={() => void openSettings('usage')}
                     />
                     <PermissionCard
                       title="Display over other apps"
-                      detail="Lets Focus App show the return prompt over an app you blocked."
+                      detail="Lets Sprout Focus show the return prompt over an app you blocked."
                       action="Agree and open overlay settings"
                       granted={access.overlay}
                       onPress={() => void openSettings('overlay')}
