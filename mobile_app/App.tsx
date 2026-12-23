@@ -1,12 +1,12 @@
 import { useCallback, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { createDrawerNavigator } from '@react-navigation/drawer'
-import { DarkTheme, DrawerActions, NavigationContainer, useIsFocused, useNavigationContainerRef } from '@react-navigation/native'
+import { createDrawerNavigator, DrawerContentScrollView, DrawerItemList } from '@react-navigation/drawer'
+import type { DrawerContentComponentProps } from '@react-navigation/drawer'
+import { DefaultTheme, DrawerActions, NavigationContainer, useIsFocused, useNavigationContainerRef } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
-import { StyleSheet } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
-import { colors } from '@/components/screenStyles'
 import { focusTheme } from '@/components/focusTheme'
 import { AppKeyboardProvider } from '@/components/KeyboardForm'
 import { SessionScreen } from '@/features/focus/components/SessionScreen'
@@ -24,16 +24,42 @@ type DrawerRoutes = {
 }
 
 const Drawer = createDrawerNavigator<DrawerRoutes>()
+const routeDescriptions: Record<keyof DrawerRoutes, string> = {
+  Focus: 'Start a session',
+  Garden: 'See what you’ve grown',
+  History: 'Review past sessions',
+  Statistics: 'Explore your focus time',
+}
 
 const theme = {
-  ...DarkTheme,
+  ...DefaultTheme,
   colors: {
-    ...DarkTheme.colors,
-    background: colors.background,
-    card: colors.background,
-    text: colors.text,
-    primary: colors.accent,
+    ...DefaultTheme.colors,
+    background: focusTheme.color.background,
+    card: focusTheme.color.surface,
+    text: focusTheme.color.text,
+    primary: focusTheme.color.primary,
+    border: focusTheme.color.border,
   },
+}
+
+function FocusDrawerContent(props: DrawerContentComponentProps) {
+  return (
+    <DrawerContentScrollView {...props}>
+      <View style={styles.drawerHeader}>
+        <Text accessibilityRole="header" style={styles.drawerTitle}>Focus App</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close navigation menu"
+          onPress={() => props.navigation.closeDrawer()}
+          style={styles.drawerClose}
+        >
+          <Text style={styles.drawerCloseLabel}>×</Text>
+        </Pressable>
+      </View>
+      <DrawerItemList {...props} />
+    </DrawerContentScrollView>
+  )
 }
 
 function FocusAware({ children }: { children: (isFocused: boolean) => ReactNode }) {
@@ -63,26 +89,38 @@ export default function App() {
   const tagColors = state?.tagColors ?? []
 
   return (
-    <GestureHandlerRootView style={styles.fill}>
+    <GestureHandlerRootView style={[styles.fill, styles.focus]}>
       <AppKeyboardProvider>
         <SafeAreaProvider>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <NavigationContainer ref={navigation} theme={theme} onReady={() => {
             if (pendingFocus.current) showFocus()
           }}>
             <Drawer.Navigator
               initialRouteName="Focus"
               backBehavior="history"
-              screenOptions={{
+              drawerContent={FocusDrawerContent}
+              screenOptions={({ route }) => ({
                 drawerPosition: 'left',
                 drawerType: 'front',
-                drawerActiveTintColor: colors.accent,
-                drawerActiveBackgroundColor: colors.selected,
-                drawerInactiveTintColor: colors.text,
+                drawerStyle: styles.drawer,
+                drawerItemStyle: styles.drawerItem,
+                drawerActiveBackgroundColor: focusTheme.color.selected,
+                drawerInactiveBackgroundColor: focusTheme.color.surface,
+                overlayColor: '#30252266',
+                drawerLabel: ({ focused }) => (
+                  <View style={styles.drawerLabel}>
+                    <View style={styles.drawerLabelHeader}>
+                      <Text style={styles.drawerLabelTitle}>{route.name}</Text>
+                      {focused && <Text style={styles.drawerCurrent}>Current</Text>}
+                    </View>
+                    <Text style={styles.drawerDescription}>{routeDescriptions[route.name]}</Text>
+                  </View>
+                ),
                 headerTitle: '',
-                headerTintColor: colors.text,
+                headerTintColor: focusTheme.color.primary,
                 headerShadowVisible: false,
-              }}
+              })}
               screenLayout={({ children, route }) => {
                 const hasList = route.name === 'History' || route.name === 'Statistics'
                 return (
@@ -218,4 +256,25 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   focus: { backgroundColor: focusTheme.color.background },
   focusTitle: { fontFamily: focusTheme.displayFont, fontSize: 32 },
+  drawer: { backgroundColor: focusTheme.color.background },
+  drawerHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: focusTheme.space.small,
+    marginHorizontal: focusTheme.space.large, marginBottom: focusTheme.space.medium, paddingBottom: focusTheme.space.medium,
+    borderBottomWidth: 1, borderColor: focusTheme.color.border,
+  },
+  drawerTitle: { flexShrink: 1, color: focusTheme.color.primary, fontFamily: focusTheme.displayFont, fontSize: 29 },
+  drawerClose: {
+    minWidth: focusTheme.target, minHeight: focusTheme.target, alignItems: 'center', justifyContent: 'center',
+    borderRadius: focusTheme.radius.control, backgroundColor: focusTheme.color.surface,
+  },
+  drawerCloseLabel: { color: focusTheme.color.primary, fontSize: 26 },
+  drawerItem: {
+    marginHorizontal: focusTheme.space.large, marginBottom: focusTheme.space.small, borderRadius: focusTheme.radius.control,
+    borderWidth: 1, borderColor: focusTheme.color.border,
+  },
+  drawerLabel: { flex: 1, minHeight: focusTheme.target, justifyContent: 'center', gap: 4 },
+  drawerLabelHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: focusTheme.space.small },
+  drawerLabelTitle: { color: focusTheme.color.text, fontSize: 17, fontWeight: '700' },
+  drawerCurrent: { color: focusTheme.color.primary, fontSize: 12, fontWeight: '700' },
+  drawerDescription: { color: focusTheme.color.muted, fontSize: 14 },
 })

@@ -60,6 +60,10 @@ class FocusGuardModule : Module() {
       GuardApps.launchable(context()).map { mapOf("id" to it.id, "label" to it.label) }
     }
 
+    AsyncFunction("getAppIcon") { packageName: String ->
+      GuardApps.icon(context(), packageName)
+    }
+
     AsyncFunction("setBlockedSession") { startedAt: Double?, deadline: Double?, blockedPackages: List<String> ->
       val context = context()
       val service = Intent(context, FocusGuardService::class.java)

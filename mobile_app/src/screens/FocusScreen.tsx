@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Alert, AppState, Keyboard, Modal, Pressable, StyleSheet, Text, View } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { Action, FocusActionRow } from '@/components/Action'
 import { focusTheme as theme } from '@/components/focusTheme'
 import { FocusOption } from '@/features/focus/components/FocusOption'
@@ -303,14 +302,12 @@ export function FocusScreen({
             if (!busy) setEditingNote(null)
           }}
         >
-          <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.noteSafeArea}>
-            <SessionNoteEditor
-              note={editingNote.note}
-              busy={busy}
-              onSave={saveResultNote}
-              onClose={() => setEditingNote(null)}
-            />
-          </SafeAreaView>
+          <SessionNoteEditor
+            note={editingNote.note}
+            busy={busy}
+            onSave={saveResultNote}
+            onClose={() => setEditingNote(null)}
+          />
         </Modal>
       )}
       {active && editingActiveStartedAt === active.startedAt && (
@@ -360,7 +357,6 @@ const styles = StyleSheet.create({
   hint: { color: theme.color.muted, fontSize: 14 },
   stopwatchGuidance: { gap: 4 },
   guidanceTitle: { color: theme.color.text, fontSize: 15, fontWeight: '700' },
-  noteSafeArea: { flex: 1, backgroundColor: '#30252266' },
   scrim: { flex: 1, justifyContent: 'center', backgroundColor: '#30252255', padding: theme.space.page },
   dialog: {
     width: '100%', maxWidth: 420, alignSelf: 'center', backgroundColor: theme.color.surface,

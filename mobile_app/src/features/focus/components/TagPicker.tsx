@@ -1,8 +1,9 @@
-import { useState } from 'react'
-import {
-  Modal, Pressable, StyleSheet, Text, TextInput, View,
-} from 'react-native'
-import { KeyboardForm } from '@/components/KeyboardForm'
+import { useMemo, useState } from 'react'
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { Action, FocusActionRow } from '@/components/Action'
+import { KeyboardDialog } from '@/components/KeyboardForm'
+import { focusTheme as theme } from '@/components/focusTheme'
 import { findTag } from '../model/sessions'
 import { defaultTagColor, getTagColor, tagPalette } from '../model/tagColors'
 import type { TagColor, TagColorSetting } from '../model/tagColors'
@@ -20,37 +21,51 @@ type Props = {
   visible?: boolean
 }
 
+function tagKey(tag: string | undefined) {
+  return tag === undefined ? 'untagged' : `tag:${tag}`
+}
+
 export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate, onRename, onClose, embedded = false, visible = true }: Props) {
+  const choices = useMemo(() => [undefined, ...tags], [tags])
   const [draft, setDraft] = useState('')
-  const [editing, setEditing] = useState<string | null>(null)
+  const [editor, setEditor] = useState<{ original?: string } | null>(null)
   const [draftColor, setDraftColor] = useState<TagColor | undefined>()
   const [message, setMessage] = useState('')
   const name = draft.trim()
   const disabled = busy || !name
   const color = draftColor ?? defaultTagColor(tags.length)
 
-  function editTag(tag: string | null) {
-    setEditing(tag)
-    setDraft(tag ?? '')
-    const savedColor = tag === null ? undefined : getTagColor(tag, tags, tagColors)
+  function openEditor(original?: string) {
+    setEditor({ original })
+    setDraft(original ?? '')
+    const savedColor = original === undefined ? undefined : getTagColor(original, tags, tagColors)
     setDraftColor(tagPalette.find((item) => item.hex === savedColor)?.hex)
     setMessage('')
   }
 
-  async function saveTag() {
-    if (disabled) return
+  function close() {
+    if (busy) return
+    if (!editor) {
+      onClose()
+      return
+    }
+    setEditor(null)
     setMessage('')
-    if (editing === null) {
+  }
+
+  async function saveTag() {
+    if (disabled || !editor) return
+    setMessage('')
+    if (editor.original === undefined) {
       if (onCreate && !await onCreate(name, color)) setMessage('Could not save the tag. Try again.')
       return
     }
-
     const matching = findTag(tags, name)
-    if (matching !== undefined && matching !== editing) {
+    if (matching !== undefined && matching !== editor.original) {
       setMessage('A tag with that name already exists.')
       return
     }
-    if (onRename && await onRename(editing, name, color)) editTag(null)
+    if (onRename && await onRename(editor.original, name, color)) setEditor(null)
     else setMessage('Could not save the tag. Try again.')
   }
 
@@ -59,27 +74,67 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
     if (await onSelect(tag) === false) setMessage('Could not save the tag. Try again.')
   }
 
-  const content = (
-    <KeyboardForm style={styles.backdrop} contentStyle={styles.content} footerStyle={styles.footer} footer={(onCreate || editing !== null) && (
-      <Pressable
-        accessibilityRole="button"
-        disabled={disabled}
-        onPress={() => void saveTag()}
-        style={[styles.create, disabled && styles.disabled]}
-      >
-        <Text style={styles.createText}>{busy ? 'Saving tag…' : editing === null ? 'Create tag' : 'Save changes'}</Text>
-      </Pressable>
+  const content = editor ? (
+    <KeyboardDialog title={editor.original === undefined ? 'Create a tag' : 'Edit tag'} actions={(
+      <FocusActionRow actions={[
+        { title: 'Cancel', onPress: close, disabled: busy, secondary: true },
+        {
+          title: busy ? 'Saving tag…' : editor.original === undefined ? 'Create tag' : 'Save changes',
+          onPress: () => void saveTag(),
+          disabled,
+        },
+      ]} />
     )}>
-      <View style={styles.card} accessibilityViewIsModal>
+      <TextInput
+        accessibilityLabel={editor.original === undefined ? 'New tag name' : 'Rename tag'}
+        value={draft}
+        editable={!busy}
+        onChangeText={(text) => {
+          setDraft(text)
+          setMessage('')
+        }}
+        onSubmitEditing={() => void saveTag()}
+        returnKeyType="done"
+        placeholder="Tag name"
+        placeholderTextColor={theme.color.muted}
+        style={styles.input}
+      />
+      <Text style={styles.label}>Tag color</Text>
+      <View style={styles.palette}>
+        {tagPalette.map(({ name: colorName, hex }) => (
+          <Pressable
+            key={hex}
+            accessibilityRole="radio"
+            accessibilityLabel={colorName}
+            accessibilityState={{ checked: color === hex, disabled: busy }}
+            disabled={busy}
+            onPress={() => setDraftColor(hex)}
+            style={styles.swatch}
+          >
+            <View style={[styles.swatchDot, { backgroundColor: hex }]}>
+              {color === hex && <Text style={styles.check}>✓</Text>}
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+    </KeyboardDialog>
+  ) : (
+    <SafeAreaView style={styles.backdrop} accessibilityViewIsModal>
+    <View style={styles.picker}>
+      <View style={[styles.card, styles.pickerCard]}>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.heading}>Session tag</Text>
-          <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8}>
-            <Text style={styles.link}>Close</Text>
-          </Pressable>
+          <Action title="Close" appearance="focus" secondary disabled={busy} onPress={close} />
         </View>
-        <View>
-          {[undefined, ...tags].map((tag) => (
-            <View key={tag === undefined ? 'untagged' : `tag:${tag}`} style={styles.row}>
+        <Text style={styles.label}>Choose a tag</Text>
+        {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+        <FlatList
+          data={choices}
+          keyExtractor={tagKey}
+          style={styles.list}
+          renderItem={({ item: tag }) => (
+            <View style={styles.row}>
               <Pressable
                 accessibilityRole="radio"
                 accessibilityState={{ checked: selected === tag, disabled: busy }}
@@ -88,108 +143,62 @@ export function TagPicker({ tags, tagColors, selected, busy, onSelect, onCreate,
                 style={[styles.option, selected === tag && styles.selected]}
               >
                 <View style={[styles.dot, { backgroundColor: getTagColor(tag, tags, tagColors) }]} />
-                <Text style={[styles.label, styles.editLabel]}>{tag ?? 'No tag'}</Text>
+                <Text style={styles.optionLabel}>{tag ?? 'No tag'}</Text>
+                {selected === tag && <Text style={styles.check}>✓</Text>}
               </Pressable>
               {onRename && tag !== undefined && (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Edit ${tag}`}
                   disabled={busy}
-                  onPress={() => editTag(tag)}
+                  onPress={() => openEditor(tag)}
                   style={styles.rename}
                 >
                   <Text style={styles.link}>Edit</Text>
                 </Pressable>
               )}
             </View>
-          ))}
-        </View>
-        {editing !== null && (
-          <View style={styles.header}>
-            <Text style={[styles.label, styles.editLabel]}>Edit {editing}</Text>
-            <Pressable
-              onPress={() => editTag(null)}
-              accessibilityRole="button"
-              disabled={busy}
-              hitSlop={8}
-            >
-              <Text style={styles.link}>Cancel</Text>
-            </Pressable>
-          </View>
-        )}
-        {(onCreate || editing !== null) && (
-          <>
-            <TextInput
-              accessibilityLabel={editing === null ? 'New tag name' : 'Rename tag'}
-              value={draft}
-              editable={!busy}
-              onChangeText={(text) => {
-                setDraft(text)
-                setMessage('')
-              }}
-              onSubmitEditing={() => void saveTag()}
-              returnKeyType="done"
-              placeholder="New tag name"
-              placeholderTextColor="#BBC9BF"
-              style={styles.input}
-            />
-            <View style={styles.palette}>
-              {tagPalette.map(({ name: colorName, hex }) => (
-                <Pressable
-                  key={hex}
-                  accessibilityRole="radio"
-                  accessibilityLabel={colorName}
-                  accessibilityState={{ checked: color === hex, disabled: busy }}
-                  disabled={busy}
-                  onPress={() => setDraftColor(hex)}
-                  style={[styles.swatch, { backgroundColor: hex }]}
-                >
-                  {color === hex && <Text style={styles.check}>✓</Text>}
-                </Pressable>
-              ))}
-            </View>
-          </>
-        )}
-        {!!message && <Text accessibilityRole="alert" style={styles.error}>{message}</Text>}
+          )}
+        />
+        {onCreate && <Action title="Create a tag" appearance="focus" onPress={() => openEditor()} disabled={busy} />}
       </View>
-    </KeyboardForm>
+    </View>
+    </SafeAreaView>
   )
 
   if (embedded) return content
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      {content}
-    </Modal>
-  )
+  return <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>{content}</Modal>
 }
 
 const styles = StyleSheet.create({
-  backdrop: { backgroundColor: '#000A' },
-  content: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  footer: { padding: 12, backgroundColor: '#151F19' },
+  backdrop: { flex: 1, backgroundColor: '#30252266' },
+  picker: { flex: 1, justifyContent: 'center', padding: theme.space.large },
+  pickerCard: { flexShrink: 1 },
   card: {
-    width: '100%', maxWidth: 400, alignSelf: 'center', gap: 12,
-    padding: 20, borderRadius: 24, backgroundColor: '#151F19', borderWidth: 1, borderColor: '#2D4233',
+    width: '100%', maxWidth: 420, alignSelf: 'center', gap: theme.space.medium, padding: theme.space.large,
+    borderRadius: theme.radius.dialog, backgroundColor: theme.color.background, borderWidth: 1, borderColor: theme.color.border,
   },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  heading: { color: '#F4F8F4', fontSize: 22, fontWeight: '700', flexShrink: 1 },
-  link: { color: '#91EDA7', fontSize: 16 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: theme.space.small },
+  heading: { color: theme.color.primary, fontFamily: theme.displayFont, fontSize: 27, flexShrink: 1 },
+  link: { color: theme.color.primary, fontSize: 15, fontWeight: '700' },
+  list: { flexGrow: 0, flexShrink: 1, backgroundColor: theme.color.surface, borderRadius: theme.radius.control },
   row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  rename: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  option: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, minHeight: 44 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  palette: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  swatch: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  check: { color: '#0B100D', fontSize: 18, fontWeight: '700' },
-  selected: { backgroundColor: '#203528' },
-  label: { color: '#F4F8F4', fontSize: 16 },
-  editLabel: { flexShrink: 1 },
-  input: {
-    borderWidth: 1, borderColor: '#42634C', borderRadius: 10, padding: 12,
-    color: '#F4F8F4', fontSize: 16,
+  rename: { minWidth: theme.target, minHeight: theme.target, justifyContent: 'center', paddingHorizontal: theme.space.small },
+  option: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', gap: theme.space.small, padding: theme.space.medium,
+    borderRadius: theme.radius.control, minHeight: theme.target,
   },
-  create: { padding: 13, borderRadius: 12, alignItems: 'center', backgroundColor: '#91EDA7' },
-  createText: { color: '#0B100D', fontSize: 16, fontWeight: '700' },
-  disabled: { opacity: 0.55 },
-  error: { color: '#FFB3AE', fontSize: 15 },
+  optionLabel: { flex: 1, color: theme.color.text, fontSize: 16 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  palette: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  swatch: { width: theme.target, height: theme.target, alignItems: 'center', justifyContent: 'center' },
+  swatchDot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  check: { color: theme.color.primary, fontSize: 17, fontWeight: '700' },
+  selected: { backgroundColor: theme.color.selected },
+  label: { color: theme.color.text, fontSize: 16, fontWeight: '700' },
+  input: {
+    minHeight: theme.target, borderWidth: 1, borderColor: theme.color.border, borderRadius: theme.radius.control,
+    padding: theme.space.medium, backgroundColor: theme.color.surface, color: theme.color.text, fontSize: 16,
+  },
+  error: { color: theme.color.error, fontSize: 15 },
 })
